@@ -1,0 +1,86 @@
+MeinTruckNavi
+=============
+
+An jemanden weitergeben: nur die Original-ZIP weitergeben, nicht deinen
+benutzten Ordner (darin liegen Fahrtenbuch und Mitschnitte). Jeder macht auf
+seinem PC die Schritte 1 bis 3 und nutzt sein eigenes Handy im eigenen WLAN.
+Lizenz: siehe LIZENZ.txt
+
+1) Python installieren (einmalig)
+   - https://www.python.org/downloads/ öffnen und Python für Windows laden
+   - Falls im Installer "Add python.exe to PATH" angeboten wird: Haken setzen
+
+2) Telemetrie-Plugin installieren (einmalig)
+   - ETS2 und HaulMP beenden
+   - Spielordner finden: Steam > Rechtsklick auf ETS2 > Verwalten >
+     Lokale Dateien durchsuchen
+   - Dort nach bin\win_x64\plugins gehen
+   - Aus dem Ordner "plugin" dieses Navis die Datei
+     trucksim-gps-telemetry.dll dort hineinkopieren
+   - Die alte scs-telemetry.dll kann dort bleiben, solange TruckNav Sim sie
+     braucht. Sonst löschen.
+   - Nicht zusammen mit dem TruckSim-GPS-Server benutzen: Der ersetzt die
+     Datei durch seine neuere Version.
+
+3) Starten
+   - ZIP zuerst komplett entpacken
+   - Doppelklick auf START.bat
+   - Falls Windows wegen der Firewall fragt: nur "Private Netzwerke" erlauben
+   - ETS2 starten (HaulMP über den HaulMP-Launcher); Frage nach den
+     SDK-Funktionen bestätigen
+   - Am Handy (gleiches WLAN) die im Fenster angezeigte Adresse öffnen
+
+Ohne Spiel testen: In der Adresszeile des Ordners "cmd" eingeben, Enter,
+dann:  py navi.py --demo
+
+Karte und Route (neu)
+   - Beim ersten Start werden ca. 62 MB Kartendaten geladen (Internet nötig)
+   - Mit Auftrag wird die Route zum Ziel automatisch berechnet
+   - Auf die Karte tippen setzt Wegpunkte (vor dem Auftragsziel), X löscht sie
+   - Routen aus der Karte IM SPIEL werden noch nicht übernommen
+   - Kartendaten: github.com/Rares-Muntean/TruckNav-Maps (ohne ProMods)
+
+Auftragskarte und Abrechnung
+   - Öffnen sich von selbst, später über den Knopf mit dem Klemmbrett
+   - SIM/REAL oben schaltet die Ankunftszeit um (REAL ist geschätzt)
+   - Spritkosten sind geschätzt: Das Spiel meldet nur die Liter
+   - Laufender und letzter Auftrag stehen in fahrtenbuch.json
+
+Busfahrten (Coaches DLC)
+   - Braucht das Plugin aus Schritt 2
+   - Alle offenen Haltestellen werden als Route angezeigt
+   - Damit die Route zur Haltestelle statt zur Stadtmitte führt, einmal
+     BLITZER_AUSLESEN.bat ausführen (liest auch die Haltestellen aus) und
+     START.bat neu starten
+   - Haltestellen, an denen du einmal gehalten hast und die abgehakt wurden,
+     merkt sich das Navi genau (bushalte_gelernt.json)
+   - Fehlt die Route: bus_mitschnitt.txt schicken
+
+Multidrop (HaulMP)
+   - Wird noch nicht automatisch erkannt. Stopps auf der Karte antippen.
+   - Zur Fehlersuche schreibt das Navi auftrag_mitschnitt.txt mit
+
+Bedienung
+   - Lupe: Stadt oder Firma suchen und als Ziel setzen
+   - Lautsprecher: deutsche Sprachansage ein/aus (einmal antippen)
+   - Kompass: Norden oben oder Fahrtrichtung oben
+   - Zahnrad: Ankunftszeit, Kartenausrichtung, Spritpreis
+
+Schilder und Blitzer
+   - Straßennummern, Maut, Waagen (W), Grenzen (G) erscheinen beim Zoomen
+   - Blitzer (B) stehen nicht in den Kartendaten: Das Navi merkt sie sich,
+     wenn du geblitzt wirst und das Navi am PC läuft (blitzer.json)
+
+Blitzer und Bushaltestellen auslesen (einmalig)
+   - Node.js "LTS" installieren: https://nodejs.org
+   - Microsoft C++ Build Tools installieren, Haken bei
+     "Desktopentwicklung mit C++" (mehrere GB):
+     https://visualstudio.microsoft.com/visual-cpp-build-tools/
+   - ETS2 schliessen, dann im Ordner blitzer_werkzeug
+     BLITZER_AUSLESEN.bat doppelklicken
+   - Danach START.bat neu starten
+   - Nach Spielupdates einfach noch einmal ausführen
+   - Blitzersuche und Haltestellen sind noch in Erprobung (blitzer_aktionen.txt schicken)
+
+Wenn etwas nicht klappt: Foto/Screenshot vom schwarzen Fenster und vom Handy.
+Hinweis: Jeder in deinem WLAN kann die Anzeige öffnen (nur lesen).
