@@ -4,7 +4,9 @@
 import { toMapPosition } from '@truckermudgeon/map/prefabs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { CombinedEntries } from './game-files/combined-entries';
 import { parseMapFiles } from './game-files/map-files-parser';
+import { ScsArchive } from './game-files/scs-archive';
 
 const [spiel, ziel] = process.argv.slice(2);
 const dateien = fs
@@ -47,7 +49,7 @@ for (const teil of karte.prefabs) {
 }
 
 // Bushaltestellen: freie Haltestellen und Busbahnhöfe in Bauteilen
-const extra = (globalThis as any).__extra ?? { bus: [], objekte: [] };
+const extra = (globalThis as any).__extra ?? { bus: [], objekte: new Map() };
 const halte: { x: number; z: number; stadt: string; art: string }[] = extra.bus.map(
   (b: { x: number; z: number; stadt: string }) => ({
     x: Math.round(b.x), z: Math.round(b.z), stadt: b.stadt, art: 'halt',
@@ -62,11 +64,50 @@ for (const teil of karte.prefabs) {
   }
 }
 
-const zaehlen = (namen: string[]) => {
-  const n = new Map<string, number>();
-  for (const name of namen) n.set(name, (n.get(name) ?? 0) + 1);
-  return [...n].sort().map(([a, b]) => `${a}: ${b}`);
-};
+// Blitzer als Objekt: In den Definitionsdateien steht zu jedem Kürzel der
+// Modellname. Dort wird nach Blitzern gesucht.
+const objekte: Map<string, number[]> = extra.objekte;
+const funde: string[] = [];
+try {
+  const archive = dateien
+    .filter(n => /^(base|base_map|base_share|core|def|locale|version|dlc.*)\.scs$/.test(path.basename(n)))
+    .map(n => new ScsArchive(n, path.basename(n)));
+  const eintraege = new CombinedEntries(archive);
+  const ordner = ['def/world', 'def'];
+  for (const o of ordner) {
+    for (const name of eintraege.directories.get(o)?.files ?? []) {
+      if (!/\.su?ii?$/.test(name)) continue;
+      const inhalt = eintraege.files.get(`${o}/${name}`)?.read().toString('utf8') ?? '';
+      for (const [, klasse, einheit, rumpf] of inhalt.matchAll(/^\s*(\w+)\s*:\s*([\w.]+)\s*\{([^}]*)\}/gm)) {
+        const alles = `${einheit} ${rumpf}`;
+        if (!/speed.?cam|speed.?trap|radar|camera|photo/i.test(alles)) continue;
+        const kuerzel = einheit!.split('.').pop()!;
+        const art =
+          /sign/.test(klasse!) ? 'schild'
+          : /model/.test(klasse!) ? 'modell'
+          : /prefab/.test(klasse!) ? 'bauteil'
+          : /rule/.test(klasse!) ? 'regel'
+          : '';
+        const stellen = objekte.get(`${art} ${kuerzel}`) ?? [];
+        const ausloeser = /trigger/.test(klasse!) ? (aktionen.get(kuerzel) ?? 0) : 0;
+        const kurz = rumpf!.replace(/\s+/g, ' ').trim().slice(0, 200);
+        funde.push(`${name}: ${klasse} ${einheit} | platziert ${stellen.length / 2} | Auslöser ${ausloeser} | ${kurz}`);
+        // nur eindeutige Blitzer übernehmen, keine Film- oder Sicherheitskameras
+        if (art && /speed.?cam|speed.?trap|radar/i.test(alles)) {
+          for (let i = 0; i < stellen.length; i += 2) {
+            const x = stellen[i]!;
+            const z = stellen[i + 1]!;
+            if (!orte.some(([p, q]) => Math.hypot(p - x, q - z) < 40)) orte.push([x, z]);
+          }
+        }
+      }
+    }
+  }
+  archive.forEach(x => x.dispose());
+} catch (fehler) {
+  funde.push(`Fehler bei der Suche: ${fehler}`);
+}
+
 const liste = (m: Map<string, number>) => [...m].sort().map(([a, n]) => `${a}: ${n}`);
 
 fs.writeFileSync(path.join(ziel!, 'blitzer_fest.json'), JSON.stringify(orte));
@@ -76,8 +117,9 @@ fs.writeFileSync(
   [
     '== Auslöser', ...liste(aktionen),
     '== Werte bei offence', ...liste(parameter),
-    '== Schilder und Modelle mit cam/radar/speed',
-    ...zaehlen(extra.objekte.map((o: { token: string }) => o.token)),
+    '== Funde in den Definitionsdateien', ...funde.slice(0, 400),
+    '== Verkehrsregeln auf der Karte',
+    ...[...objekte].filter(([n]) => n.startsWith('regel ')).map(([n, o]) => `${n}: ${o.length / 2}`).sort(),
     '== Haltestellen', `frei: ${extra.bus.length}`, `gesamt: ${halte.length}`,
   ].join('\n'),
 );
