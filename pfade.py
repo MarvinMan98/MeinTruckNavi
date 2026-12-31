@@ -4,6 +4,8 @@ from pathlib import Path
 
 ALS_EXE = getattr(sys, "frozen", False)
 DATEN = Path(sys.executable).parent if ALS_EXE else Path(__file__).parent
+# Entwickler-Variante: dieselbe EXE mit "-Dev" im Namen. Aus dem Quelltext immer an.
+DEV = not ALS_EXE or "-dev" in Path(sys.executable).stem.lower()
 MITGELIEFERT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 
 

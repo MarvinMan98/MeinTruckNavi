@@ -8,7 +8,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from pfade import ALS_EXE
+from pfade import ALS_EXE, DEV
 from version import VERSION
 
 NEUESTE = "https://api.github.com/repos/MarvinMan98/MeinTruckNavi/releases/latest"
@@ -40,7 +40,7 @@ def pruefen():
         nummer = int(release["tag_name"].lstrip("v"))
         if nummer <= VERSION:
             return
-        datei = next(a for a in release["assets"] if a["name"] == "MeinTruckNavi.exe")
+        datei = next(a for a in release["assets"] if a["name"] == ("MeinTruckNavi-Dev.exe" if DEV else "MeinTruckNavi.exe"))
         print(f"Neue {release.get('name') or nummer} wird geladen ...")
         holen(datei["browser_download_url"], neu)
         inhalt = neu.read_bytes()

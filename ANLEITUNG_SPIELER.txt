@@ -1,0 +1,27 @@
+MeinTruckNavi - so geht's
+=========================
+
+1. Am PC: ETS2 schliessen und MeinTruckNavi.exe starten.
+   Meldet Windows "Der Computer wurde geschützt": "Weitere Informationen",
+   dann "Trotzdem ausführen". Bei der Firewall nur private Netzwerke erlauben.
+
+2. Auf "Plugin installieren" klicken. Beim nächsten Spielstart die Frage zu
+   den SDK-Funktionen bestätigen.
+
+3. Am Handy (gleiches WLAN) die App installieren: Knopf "App fürs Handy",
+   dort MeinTruckNavi.apk. Die Adresse aus dem PC-Fenster eintippen.
+   Ohne App (z. B. iPhone): den QR-Code mit der Kamera scannen.
+
+4. Fenster am PC offen lassen und losfahren.
+
+Bedienung in der App
+   - Lupe: Stadt oder Firma als Ziel suchen
+   - Auf die Karte tippen: Wegpunkt setzen, X löscht
+   - Lautsprecher: Sprachansage ein/aus
+   - Kompass: Norden oder Fahrtrichtung oben
+   - Zahnrad: Einstellungen
+
+Verbindet die App nicht: Sind Handy und PC im selben WLAN, läuft das Fenster
+am PC, stimmt die Adresse?
+
+Lizenz: GPL-3.0 (siehe LIZENZ.txt)

@@ -16,37 +16,43 @@ jobs:
         run: |
           pip install pyinstaller qrcode
           printf 'VERSION = %s\nNAME = "%s"\n' "$GITHUB_RUN_NUMBER" "$(tr -d '[:space:]' < VERSION.txt)" > version.py
-          pyinstaller --onefile --windowed --name MeinTruckNavi --add-data "anzeige.html;." --add-data "ANLEITUNG.txt;." --add-data "plugin;plugin" --add-data "blitzer_werkzeug;blitzer_werkzeug" --add-data "daten;daten" navi.py
-      - name: EXE im Testmodus starten
+          pyinstaller --onefile --windowed --name MeinTruckNavi --icon symbol.ico --add-data "symbol.ico;." --add-data "ANLEITUNG_SPIELER.txt;." --add-data "anzeige.html;." --add-data "ANLEITUNG.txt;." --add-data "plugin;plugin" --add-data "blitzer_werkzeug;blitzer_werkzeug" --add-data "daten;daten" navi.py
+      - name: Beide Varianten im Testmodus starten
         shell: bash
         run: |
-          mkdir test && cp dist/MeinTruckNavi.exe test/
-          ./test/MeinTruckNavi.exe --demo --bus > test/log.txt 2>&1 &
-          for i in $(seq 90); do
-            curl -s localhost:8000/data | grep -q '"verbunden": true' && break
-            sleep 2
+          cp dist/MeinTruckNavi.exe dist/MeinTruckNavi-Dev.exe
+          for name in MeinTruckNavi MeinTruckNavi-Dev; do
+            mkdir "test-$name" && cp "dist/$name.exe" "test-$name/"
+            "./test-$name/$name.exe" --demo --bus &
+            for i in $(seq 90); do
+              curl -s localhost:8000/data | grep -q '"verbunden": true' && break
+              sleep 2
+            done
+            curl -sf "localhost:8000/route?punkte=" | grep -q '"linie"' || { cat "test-$name/navi_protokoll.txt"; exit 1; }
+            curl -sf localhost:8000/ | grep -q AndroidSprache
+            sleep 4
+            powershell -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; \$b=New-Object System.Drawing.Bitmap \$s.Width,\$s.Height; [System.Drawing.Graphics]::FromImage(\$b).CopyFromScreen(0,0,0,0,\$b.Size); \$b.Save('$name.png')"
+            taskkill //F //IM "$name.exe"
+            sleep 3
+            cat "test-$name/navi_protokoll.txt"
+            if grep -q Traceback "test-$name/navi_protokoll.txt"; then exit 1; fi
           done
-          curl -sf "localhost:8000/route?punkte=" | grep -q '"linie"' || { cat test/navi_protokoll.txt; exit 1; }
-          curl -sf localhost:8000/ | grep -q AndroidSprache
-          sleep 4
-          powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("fenster.png")'
-          taskkill //F //IM MeinTruckNavi.exe
-          cat test/navi_protokoll.txt
-          if grep -q Traceback test/navi_protokoll.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
-        with: { name: bild, path: fenster.png }
+        with: { name: bild, path: "*.png" }
       - name: Paket packen
         shell: pwsh
         run: |
           mkdir paket
           copy dist/MeinTruckNavi.exe paket/
-          copy -Recurse plugin, blitzer_werkzeug, ANLEITUNG.txt, LIZENZ.txt, GPL-3.0.txt paket/
+          copy -Recurse plugin, LIZENZ.txt, GPL-3.0.txt paket/
+          copy ANLEITUNG_SPIELER.txt paket/ANLEITUNG.txt
           Compress-Archive paket/* MeinTruckNavi-PC.zip
       - uses: actions/upload-artifact@v4
         with:
           name: pc
           path: |
             dist/MeinTruckNavi.exe
+            dist/MeinTruckNavi-Dev.exe
             MeinTruckNavi-PC.zip
 
   app:
@@ -93,5 +99,5 @@ jobs:
           if gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json name --jq '.[].name' | grep -qxF "$NAME"; then
             NAME="$NAME (Bau $GITHUB_RUN_NUMBER)"
           fi
-          gh release create "v$GITHUB_RUN_NUMBER" dist/MeinTruckNavi.exe MeinTruckNavi-PC.zip MeinTruckNavi.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$NAME" --notes "Automatisch gebaut."
+          gh release create "v$GITHUB_RUN_NUMBER" dist/MeinTruckNavi.exe dist/MeinTruckNavi-Dev.exe MeinTruckNavi-PC.zip MeinTruckNavi.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$NAME" --notes "Für Spieler: MeinTruckNavi-PC.zip (PC) und MeinTruckNavi.apk (Handy). MeinTruckNavi-Dev.exe ist die Entwickler-Variante."

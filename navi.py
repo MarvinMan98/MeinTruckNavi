@@ -4,7 +4,7 @@ Start:     python navi.py          (mit laufendem Spiel)
 Testmodus: python navi.py --demo   (ohne Spiel, mit Beispielwerten)
 """
 import traceback
-from pfade import ALS_EXE, DATEN, MITGELIEFERT
+from pfade import ALS_EXE, DATEN, DEV, MITGELIEFERT
 import update
 import version
 import json
@@ -136,7 +136,7 @@ def bus_ergaenzen(d, liste):
     halte, i = fahrt["haltestellen"], fahrt["naechste"]
     ziel = halte[i if i is not None else -1]
     if d.get("x") is not None:
-        haltorte.beobachten(liste, fahrt, d["x"], d["z"], schreiben=not DEMO)
+        haltorte.beobachten(liste, fahrt, d["x"], d["z"], schreiben=not DEMO, mitschnitt=DEV)
     d.update(auftrag=True, bus=fahrt, fracht="Busfahrt", firma="", gewicht=0,
              stadt=ziel["name"], stadt_id=ziel["id"],
              start_stadt=halte[0]["name"], start_firma="", frist=halte[-1]["plan"],
@@ -199,7 +199,7 @@ letzter_eintrag = None
 def mitschneiden(d):
     """Hält fest, was das Spiel bei jedem Auftragswechsel meldet (zur Fehlersuche bei Multidrop)."""
     global letzter_eintrag
-    if DEMO or not d.get("verbunden"):
+    if DEMO or not DEV or not d.get("verbunden"):
         return
     felder = ("auftrag", "fracht", "start_stadt", "stadt", "firma", "verguetung", "km_geplant",
               "ereignis_geliefert", "ereignis_abgebrochen")

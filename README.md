@@ -11,6 +11,7 @@ Unter **[Releases](../../releases/latest)**:
 |---|---|
 | `MeinTruckNavi-PC.zip` | Einmalig auf den PC: Programm, Telemetrie-Plugin, Anleitung |
 | `MeinTruckNavi.apk` | Aufs Android-Handy |
+| `MeinTruckNavi-Dev.exe` | Nur für die Entwicklung: mit Auslese-Werkzeug und Mitschnitten |
 
 ## Einrichten
 
