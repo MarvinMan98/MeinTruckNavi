@@ -23,6 +23,8 @@ Ein iPhone oder anderes Gerät kann die Adresse einfach im Browser öffnen.
 
 ## Updates
 
+Versionsnummern (`VERSION.txt`): 0.MAJOR.PATCH. Neue Funktionen erhöhen die mittlere Zahl, Fehlerbehebungen die letzte. Die Kennung `v…` am Release ist nur die laufende Baunummer für den Updater.
+
 Das PC-Programm aktualisiert sich beim Start selbst. Die App meldet eine neue Version und öffnet den Download; die Installation bestätigst du selbst.
 
 Lizenz: GPL-3.0, siehe `LIZENZ.txt`.

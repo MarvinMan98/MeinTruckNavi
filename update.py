@@ -41,7 +41,7 @@ def pruefen():
         if nummer <= VERSION:
             return
         datei = next(a for a in release["assets"] if a["name"] == "MeinTruckNavi.exe")
-        print(f"Neue Version {nummer} wird geladen ...")
+        print(f"Neue {release.get('name') or nummer} wird geladen ...")
         holen(datei["browser_download_url"], neu)
         inhalt = neu.read_bytes()
         summe = "sha256:" + hashlib.sha256(inhalt).hexdigest()

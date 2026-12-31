@@ -6,6 +6,7 @@ Testmodus: python navi.py --demo   (ohne Spiel, mit Beispielwerten)
 import traceback
 from pfade import ALS_EXE, DATEN, MITGELIEFERT
 import update
+import version
 import json
 import socket
 import struct
@@ -372,6 +373,6 @@ if __name__ == "__main__":
         import fenster
         fenster.zeigen(arbeit, f"http://{eigene_ip()}:{PORT}",
                        lambda: letzte_daten if bereit else None,
-                       lambda: letzte_anfrage, update.VERSION)
+                       lambda: letzte_anfrage, version.NAME)
     else:                       # aus dem Quelltext: wie bisher im Textfenster
         starten()

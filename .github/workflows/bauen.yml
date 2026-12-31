@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           pip install pyinstaller qrcode
-          echo "VERSION = $GITHUB_RUN_NUMBER" > version.py
+          printf 'VERSION = %s\nNAME = "%s"\n' "$GITHUB_RUN_NUMBER" "$(tr -d '[:space:]' < VERSION.txt)" > version.py
           pyinstaller --onefile --windowed --name MeinTruckNavi --add-data "anzeige.html;." --add-data "ANLEITUNG.txt;." --add-data "plugin;plugin" --add-data "blitzer_werkzeug;blitzer_werkzeug" --add-data "daten;daten" navi.py
       - name: EXE im Testmodus starten
         shell: bash
@@ -68,6 +68,7 @@ jobs:
             echo "::error::Das Secret KEYSTORE_BASE64 fehlt (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+          export VERSION_NAME="$(tr -d '[:space:]' < VERSION.txt)"
           gradle -p android assembleRelease
           cp android/app/build/outputs/apk/release/*.apk MeinTruckNavi.apk
       - uses: actions/upload-artifact@v4
@@ -80,11 +81,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: "{pc,app}", merge-multiple: true }
       - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          NAME="Version $(tr -d '[:space:]' < VERSION.txt)"
+          # gleiche Nummer noch einmal (z. B. nur Daten hochgeladen): Baunummer anhängen
+          if gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json name --jq '.[].name' | grep -qxF "$NAME"; then
+            NAME="$NAME (Bau $GITHUB_RUN_NUMBER)"
+          fi
           gh release create "v$GITHUB_RUN_NUMBER" dist/MeinTruckNavi.exe MeinTruckNavi-PC.zip MeinTruckNavi.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Version $GITHUB_RUN_NUMBER" --notes "Automatisch gebaut."
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$NAME" --notes "Automatisch gebaut."
