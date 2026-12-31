@@ -18,7 +18,7 @@ const ergebnis = parseMapFiles(dateien, { includeDlc: true, mode: 'all' });
 if (ergebnis.data !== 'all') throw new Error('keine Kartendaten');
 const karte = ergebnis.mapData;
 
-const istBlitzer = (text: string) => /speed|radar|camera/i.test(text);
+const istBlitzer = (text: string) => /speed_?cam|radar/i.test(text);
 const parameter = new Map<string, number>();
 const orte: [number, number][] = [];
 const aktionen = new Map<string, number>(); // zur Fehlersuche: was gibt es überhaupt?
@@ -64,6 +64,15 @@ for (const teil of karte.prefabs) {
   }
 }
 
+// Nur wirkliche Blitzergeräte, erkannt am Modell. Nicht dazu gehören Warnschilder,
+// Maut-, Grenz- und Baustellenkameras, Wetter- und Militärradar oder Attrappen.
+const istEchterBlitzer = (rumpf: string) => {
+  const modell = /model_desc\s*:\s*"([^"]+)"/.exec(rumpf)?.[1] ?? '';
+  const datei = modell.split('/').pop() ?? '';
+  const geraet = /\/speedcamera\//i.test(modell) || /category\s*:\s*"speedcamera"/i.test(rumpf);
+  return geraet && !/sign|warning|fake/i.test(datei) && !/shoulder_free/i.test(rumpf);
+};
+
 // Blitzer als Objekt: In den Definitionsdateien steht zu jedem Kürzel der
 // Modellname. Dort wird nach Blitzern gesucht.
 const objekte: Map<string, number[]> = extra.objekte;
@@ -91,9 +100,8 @@ try {
         const stellen = objekte.get(`${art} ${kuerzel}`) ?? [];
         const ausloeser = /trigger/.test(klasse!) ? (aktionen.get(kuerzel) ?? 0) : 0;
         const kurz = rumpf!.replace(/\s+/g, ' ').trim().slice(0, 200);
-        funde.push(`${name}: ${klasse} ${einheit} | platziert ${stellen.length / 2} | Auslöser ${ausloeser} | ${kurz}`);
-        // nur eindeutige Blitzer übernehmen, keine Film- oder Sicherheitskameras
-        if (art && /speed.?cam|speed.?trap|radar/i.test(alles)) {
+        funde.push(`${art && istEchterBlitzer(rumpf!) ? '[BLITZER] ' : ''}${name}: ${klasse} ${einheit} | platziert ${stellen.length / 2} | Auslöser ${ausloeser} | ${kurz}`);
+        if (art && istEchterBlitzer(rumpf!)) {
           for (let i = 0; i < stellen.length; i += 2) {
             const x = stellen[i]!;
             const z = stellen[i + 1]!;
