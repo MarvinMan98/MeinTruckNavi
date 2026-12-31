@@ -1,31 +1,44 @@
 // Ergänzt den Parser: Bushaltestellen und mögliche Blitzer-Objekte, die er
-// sonst verwirft, werden zusätzlich gesammelt. Mehrfaches Ausführen schadet nicht.
+// sonst verwirft, werden zusätzlich gesammelt. Ein früher eingefügter Block
+// wird dabei ersetzt, mehrfaches Ausführen schadet also nicht.
 import fs from 'node:fs';
 
 const datei = 'packages/clis/parser/game-files/sector-parser.ts';
-let text = fs.readFileSync(datei, 'utf8');
-if (!text.includes('__extra')) {
-  const stelle = 'switch (ri.version) {\n          case ItemType.Road:';
-  text = text.replace(/\r\n/g, '\n');
-  if (!text.includes(stelle)) throw new Error('Stelle im Parser nicht gefunden');
-  const sammeln = `{
+const text = fs.readFileSync(datei, 'utf8').replace(/\r\n/g, '\n');
+const stelle = /(\.map\(ri => \{\n)[\s\S]*?([ \t]*switch \(ri\.version\) \{\n[ \t]*case ItemType\.Road:)/;
+if (!stelle.test(text)) throw new Error('Stelle im Parser nicht gefunden');
+
+const sammeln = `        {
           const r = ri as any;
-          const extra = ((globalThis as any).__extra ??= { bus: [], objekte: [] });
-          const istBus = r.version === ItemType.BusStop;
-          if (
-            istBus ||
-            ((r.version === ItemType.Sign || r.version === ItemType.Model) &&
-              /cam|radar|speed/i.test(String(r.token)))
-          ) {
+          const g = globalThis as any;
+          const extra = (g.__extra ??= { bus: [], objekte: new Map(), knoten: new WeakMap() });
+          const art =
+            r.version === ItemType.BusStop ? 'bus'
+            : r.version === ItemType.Sign ? 'schild'
+            : r.version === ItemType.Model ? 'modell'
+            : r.version === ItemType.Prefab ? 'bauteil'
+            : r.version === ItemType.TrafficRule ? 'regel'
+            : undefined;
+          if (art) {
             // Objekte haben keine eigene Position, sie hängen an einem Knoten
-            const knoten = sector.nodes.find((n: any) => n.uid === r.nodeUid);
+            let nachUid = extra.knoten.get(sector);
+            if (!nachUid) {
+              nachUid = new Map(sector.nodes.map((n: any) => [n.uid, n]));
+              extra.knoten.set(sector, nachUid);
+            }
+            const knoten = nachUid.get(r.nodeUid ?? r.nodeUids?.[0]);
             if (knoten) {
-              const ort = { x: knoten.pos[0] / 256, z: knoten.pos[2] / 256 };
-              if (istBus) extra.bus.push({ ...ort, stadt: String(r.cityName) });
-              else extra.objekte.push({ ...ort, token: String(r.token) });
+              const x = knoten.pos[0] / 256;
+              const z = knoten.pos[2] / 256;
+              if (art === 'bus') extra.bus.push({ x, z, stadt: String(r.cityName) });
+              else {
+                const name = art + ' ' + String(r.ruleId ?? r.token);
+                let orte = extra.objekte.get(name);
+                if (!orte) extra.objekte.set(name, (orte = []));
+                orte.push(Math.round(x), Math.round(z));
+              }
             }
           }
         }
-        `;
-  fs.writeFileSync(datei, text.replace(stelle, sammeln + stelle));
-}
+`;
+fs.writeFileSync(datei, text.replace(stelle, (_, a, b) => a + sammeln + b));
