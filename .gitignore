@@ -1,0 +1,11 @@
+__pycache__/
+kartendaten/
+fahrtenbuch.json
+blitzer.json
+blitzer_fest.json
+blitzer_aktionen.txt
+bushalte.json
+bushalte_gelernt.json
+bus_mitschnitt.txt
+auftrag_mitschnitt.txt
+*.keystore

@@ -1,0 +1,84 @@
+name: Bauen
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+jobs:
+  pc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: EXE bauen
+        shell: bash
+        run: |
+          pip install pyinstaller
+          echo "VERSION = $GITHUB_RUN_NUMBER" > version.py
+          pyinstaller --onefile --console --name MeinTruckNavi --add-data "anzeige.html;." navi.py
+      - name: EXE im Testmodus starten
+        shell: bash
+        run: |
+          mkdir test && cp dist/MeinTruckNavi.exe test/
+          ./test/MeinTruckNavi.exe --demo --bus > test/log.txt 2>&1 &
+          for i in $(seq 90); do
+            curl -s localhost:8000/data | grep -q '"verbunden": true' && break
+            sleep 2
+          done
+          curl -sf "localhost:8000/route?punkte=" | grep -q '"linie"' || { cat test/log.txt; exit 1; }
+          curl -sf localhost:8000/ | grep -q AndroidSprache
+          taskkill //F //IM MeinTruckNavi.exe
+      - name: Paket packen
+        shell: pwsh
+        run: |
+          mkdir paket
+          copy dist/MeinTruckNavi.exe paket/
+          copy -Recurse plugin, blitzer_werkzeug, ANLEITUNG.txt, LIZENZ.txt, GPL-3.0.txt paket/
+          Compress-Archive paket/* MeinTruckNavi-PC.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc
+          path: |
+            dist/MeinTruckNavi.exe
+            MeinTruckNavi-PC.zip
+
+  app:
+    runs-on: ubuntu-latest
+    env:
+      SCHLUESSEL: ${{ secrets.KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: APK bauen
+        run: |
+          if [ -n "$SCHLUESSEL" ]; then
+            echo "$SCHLUESSEL" | base64 -d > "$RUNNER_TEMP/app.keystore"
+            export KEYSTORE="$RUNNER_TEMP/app.keystore"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "::error::Das Secret KEYSTORE_BASE64 fehlt (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          gradle -p android assembleRelease
+          cp android/app/build/outputs/apk/release/*.apk MeinTruckNavi.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: MeinTruckNavi.apk }
+
+  veroeffentlichen:
+    if: github.ref == 'refs/heads/main'
+    needs: [pc, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$GITHUB_RUN_NUMBER" dist/MeinTruckNavi.exe MeinTruckNavi-PC.zip MeinTruckNavi.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Version $GITHUB_RUN_NUMBER" --notes "Automatisch gebaut."

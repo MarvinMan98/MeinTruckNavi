@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeinTruckNavi</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #142438; color: #f4f7fb; font-family: system-ui, -apple-system, sans-serif; height: 100dvh; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .glas { background: rgba(20, 27, 38, .86); border: 1px solid rgba(255, 255, 255, .11); border-radius: 20px;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, .35); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .klein { color: #94a5bd; font-size: 12px; }
+  button { border: 0; color: #fff; font: inherit; cursor: pointer; }
+  .rund { border-radius: 50%; background: rgba(20, 27, 38, .92); border: 2px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+  #uhr { position: fixed; top: 10px; right: 10px; padding: 7px 12px; text-align: center; font-weight: 800; border-radius: 14px; }
+  #uhr-echt { color: #7dd3fc; } #uhr-spiel { color: #fbbf24; }
+  #abbiegen { display: none; position: fixed; top: 10px; left: 10px; right: 110px; padding: 10px 14px; align-items: center; gap: 12px; }
+  #pfeil { font-size: 40px; line-height: 1; color: #2dd4ff; font-weight: 800; min-width: 40px; text-align: center; }
+  #abstand { font-size: 24px; font-weight: 800; }
+  #knoepfe { position: fixed; right: 10px; top: 76px; display: flex; flex-direction: column; gap: 9px; }
+  #knoepfe button { width: 52px; height: 52px; font-size: 21px; }
+  #nadel-n { display: block; font-size: 24px; color: #ff6b6b; }
+  .anzeige { position: fixed; width: 84px; height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  #gangfeld { left: 12px; bottom: 214px; width: 72px; height: 72px; border-color: #fbbf24; }
+  #gang { font-size: 30px; font-weight: 800; line-height: 1; }
+  #tacho { left: 12px; bottom: 122px; }
+  #tempo { font-size: 32px; font-weight: 800; line-height: 1; }
+  .zu-schnell { color: #ff6b6b; }
+  #limit { position: fixed; left: 104px; bottom: 122px; width: 50px; height: 50px; border-radius: 50%; border: 6px solid #e53935; background: #fff; color: #000;
+           display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
+  #tankfeld { right: 12px; bottom: 122px; }
+  #tankfeld svg { position: absolute; inset: 0; }
+  #tank { font-size: 17px; font-weight: 800; margin-top: 30px; }
+  #zentrieren { position: fixed; right: 26px; bottom: 218px; width: 56px; height: 56px; font-size: 26px; background: #f4f7fb; color: #243044; }
+  #fuss { position: fixed; bottom: 10px; left: 10px; right: 10px; height: 100px; padding: 12px; display: flex; align-items: center; gap: 12px; }
+  #fuss > button { width: 52px; height: 52px; font-size: 24px; flex: none; }
+  #mitte { flex: 1; min-width: 0; }
+  #mitte div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ziel { font-size: 20px; font-weight: 700; color: #7dd3fc; }
+  #ankunft { font-weight: 700; color: #4ade80; }
+  #modus { margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: #2563eb; font-size: 11px; font-weight: 700; }
+  #modus.real { background: #d97706; }
+  input { width: 100%; padding: 13px; border-radius: 12px; border: 1px solid #3b4a63; background: #0f1826; color: #fff; font: inherit; }
+  .treffer { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 12px 0; background: none; border-bottom: 1px solid rgba(255,255,255,.08); }
+  #meldung { position: fixed; left: 92px; right: 92px; bottom: 236px; text-align: center; pointer-events: none; font-size: 13px; }
+  #meldung span { background: rgba(20, 27, 38, .86); padding: 6px 12px; border-radius: 99px; }
+  #warnung { display: none; position: fixed; left: 10px; top: 88px; padding: 10px 16px; border-radius: 16px; background: #e53935; font-weight: 700; }
+  #dialog { display: none; position: fixed; inset: 0; background: rgba(5, 10, 18, .6); align-items: center; justify-content: center; padding: 16px; z-index: 5; }
+  #blatt { width: 100%; max-width: 420px; max-height: 100%; overflow: auto; padding: 22px; background: #172132; }
+  #blatt h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: #2dd4ff; }
+  #blatt h1 { font-size: 26px; margin: 4px 0 12px; }
+  .zeile { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .zeile span:first-child { color: #94a5bd; }
+  .zeile span:last-child { text-align: right; font-weight: 600; }
+  .zeile.summe { border-bottom: 0; font-size: 22px; padding-top: 14px; }
+  .plus { color: #4ade80; } .minus { color: #ff6b6b; }
+  .haupt { width: 100%; margin-top: 16px; padding: 14px; border-radius: 14px; background: #2563eb; font-weight: 700; }
+  .neben { width: 100%; margin-top: 8px; padding: 8px; background: none; color: #94a5bd; font-size: 13px; }
+</style>
+</head>
+<body>
+<canvas id="karte"></canvas>
+<div id="abbiegen" class="glas"><div id="pfeil"></div><div style="min-width:0"><div id="abstand"></div><div class="klein" id="abbiegetext"></div></div></div>
+<div id="uhr" class="glas"><div id="uhr-echt">–</div><div id="uhr-spiel">–</div></div>
+<div id="knoepfe">
+  <button class="rund" id="nord" title="Nord oben / Fahrtrichtung oben"><span id="nadel-n">▲</span></button>
+  <button class="rund" id="ton" title="Sprachansage">🔇</button>
+  <button class="rund" id="buch" title="Auftrag und Abrechnung">📋</button>
+  <button class="rund" id="loeschen" title="Eigene Ziele löschen">✕</button>
+</div>
+<div id="warnung">⚠ Blitzer voraus</div>
+<div id="meldung"><span></span></div>
+<div id="gangfeld" class="rund anzeige"><div class="klein">GANG</div><div id="gang">–</div></div>
+<div id="tacho" class="rund anzeige"><div id="tempo">–</div><div class="klein">km/h</div></div>
+<div id="limit">–</div>
+<button class="rund" id="zentrieren" title="Zurück zum Truck">◎</button>
+<div id="tankfeld" class="rund anzeige">
+  <svg viewBox="0 0 80 80"><path d="M14 36 A28 28 0 0 1 66 36" fill="none" stroke="#3b4a63" stroke-width="5"/>
+    <text x="9" y="46" fill="#fff" font-size="10">E</text><text x="65" y="46" fill="#fff" font-size="10">F</text>
+    <line id="nadel" x1="40" y1="42" x2="40" y2="16" stroke="#ff6b6b" stroke-width="3" stroke-linecap="round"/></svg>
+  <div id="tank">–</div><div class="klein" id="reichweite">–</div>
+</div>
+<div id="fuss" class="glas">
+  <button class="rund" id="suche" title="Ziel suchen">🔍</button>
+  <div id="mitte">
+    <div id="ziel">Freie Fahrt</div>
+    <div class="klein" id="fracht"></div>
+    <div class="klein"><span id="ankunft">–</span> · <span id="strecke">–</span> · <span id="zeit">–</span><button id="modus">SIM</button></div>
+    <div class="klein" id="status">Verbinde …</div>
+  </div>
+  <button class="rund" id="einstellungen" title="Einstellungen">⚙</button>
+</div>
+<div id="dialog"><div id="blatt" class="glas"></div></div>
+<script>
+const $ = id => document.getElementById(id);
+const leinwand = $('karte'), stift = leinwand.getContext('2d');
+let daten = null, datenZeit = 0;                 // letzter Stand vom PC
+let truck = null;                                // geglättete Position für die Anzeige
+let welt = null, mitte = null, radiusGeladen = 0, laedt = false;
+let zoom = 0.2, fahrtrichtung = true;            // zoom = Bildpunkte pro Spielmeter
+let frei = null;                                 // verschobene Ansicht {x, z, w}; null = folgt dem Truck
+let punkte = [], route = null, routeAb = 0, routenSchluessel = '', letzteRoute = 0, rechnet = false;
+
+let meldungUhr = 0;
+const melden = text => {                          // verschwindet nach ein paar Sekunden
+  const m = $('meldung').firstElementChild; m.textContent = text; m.style.display = text ? '' : 'none';
+  clearTimeout(meldungUhr); meldungUhr = setTimeout(() => { m.style.display = 'none'; }, 5000);
+};
+const drehung = () => fahrtrichtung && truck ? truck.kurs * 2 * Math.PI : 0;
+
+// Die "Kamera": welcher Ort liegt wo auf dem Bildschirm und wie ist die Karte gedreht
+function kamera() {
+  const bx = leinwand.clientWidth / 2;
+  if (frei) return { x: frei.x, z: frei.z, w: frei.w, bx, by: leinwand.clientHeight / 2 };
+  return { x: truck.x, z: truck.z, w: drehung(), bx, by: leinwand.clientHeight * (fahrtrichtung ? 0.66 : 0.5) };
+}
+
+// ---------- Daten holen (wartet nie auf Karte oder Route) ----------
+async function holen() {
+  try {
+    const d = await (await fetch('/data')).json();
+    if (!d.verbunden) {
+      $('status').textContent = 'Warte auf das Spiel …';
+    } else {
+      daten = d; datenZeit = performance.now();
+      anzeigen(d);
+      auftragPruefen(d.buch);
+      blitzerWarnung(d);
+      punkte = punkte.filter(p => {              // erreichte Wegpunkte entfernen
+        const [x, z] = p.split(',').map(Number);
+        return Math.hypot(d.x - x, d.z - z) > 120;
+      });
+      karteLaden();
+      routePruefen(d);
+    }
+  } catch (e) {
+    $('status').textContent = 'Keine Verbindung zum PC';
+  }
+  setTimeout(holen, 100);
+}
+
+function busZeile(b) {
+  const i = b.naechste;
+  if (i === null) return 'Alle Haltestellen erreicht';
+  const h = b.haltestellen[i];
+  return `Halt ${i + 1} von ${b.haltestellen.length}` + (h.plan ? ` · Plan ${uhr(h.plan % 1440)}` : '') +
+    (h.gaeste ? ` · ${h.gaeste} ${i ? 'steigen aus' : 'steigen ein'}` : '');
+}
+
+function anzeigen(d) {
+  $('status').textContent = d.pause ? 'Spiel pausiert' : 'Verbunden';
+  const tempo = Math.round(d.tempo), limit = Math.round(d.limit);
+  $('tempo').textContent = tempo;
+  $('tempo').className = limit && tempo > limit + 3 ? 'zu-schnell' : '';
+  $('limit').textContent = limit || '–';
+  uhrZeigen(d);
+  $('gang').textContent = d.gang > 0 ? d.gang : d.gang < 0 ? 'R' : 'N';
+  $('ziel').textContent = d.auftrag && d.stadt ? d.stadt : 'Freie Fahrt';
+  $('fracht').textContent = d.bus ? busZeile(d.bus) : d.auftrag ? d.fracht + ' → ' + d.firma : d.lkw || '';
+  $('strecke').textContent = d.strecke_km > 0 ? Math.round(d.strecke_km) + ' km' : '–';
+  ankunftZeigen(d);
+  $('tank').textContent = Math.round(d.tank) + ' l';
+  $('reichweite').textContent = Math.round(d.reichweite) + ' km';
+  const voll = d.tank_max > 0 ? Math.min(1, d.tank / d.tank_max) : 0;
+  $('nadel').setAttribute('transform', `rotate(${-70 + 140 * voll} 40 42)`);
+  $('tank').style.color = voll < 0.15 ? '#ff6b6b' : voll < 0.3 ? '#fbbf24' : '';
+}
+
+function uhrZeigen(d) {
+  const j = new Date();
+  $('uhr-echt').textContent = uhr(j.getHours() * 60 + j.getMinutes());
+  $('uhr-spiel').textContent = d.spielzeit === undefined ? '–' : TAGE[Math.floor(d.spielzeit / 1440) % 7] + ' ' + uhr(d.spielzeit % 1440);
+}
+
+// ---------- Ankunftszeit (SIM = Uhr im Spiel, REAL = deine Uhr) ----------
+const merken = (name, wert) => { try { localStorage.setItem(name, wert); } catch (e) {} };
+const gemerkt = name => { try { return localStorage.getItem(name); } catch (e) { return null; } };
+let real = gemerkt('modus') === 'real';
+const uhr = min => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(min % 60)).padStart(2, '0');
+const dauer = min => min >= 60 ? Math.floor(min / 60) + ' h ' + Math.round(min % 60) + ' min' : Math.round(min) + ' min';
+const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+function ankunftZeigen(d) {
+  $('modus').textContent = real ? 'REAL' : 'SIM';
+  $('modus').className = real ? 'real' : '';
+  if (!(d.zeit_min > 0)) { $('ankunft').textContent = '–'; $('zeit').textContent = '–'; return; }
+  // in Städten ist der Maßstab klein; für die Schätzung zählt der Landstraßen-Wert
+  const massstab = d.massstab >= 15 ? d.massstab : 19;
+  const rest = real ? d.zeit_min / massstab : d.zeit_min;
+  if (real) {
+    const t = new Date(Date.now() + rest * 60000);
+    $('ankunft').textContent = uhr(t.getHours() * 60 + t.getMinutes());
+  } else {
+    const an = d.spielzeit + rest;
+    $('ankunft').textContent = TAGE[Math.floor(an / 1440) % 7] + ' ' + uhr(an % 1440);
+  }
+  $('zeit').textContent = dauer(rest);
+}
+$('modus').onclick = () => { real = !real; merken('modus', real ? 'real' : 'sim'); if (daten) ankunftZeigen(daten); };
+
+// ---------- Abbiegehinweise und Sprachansage ----------
+const ARTEN = { 1: ['↰', 'links abbiegen'], 2: ['↱', 'rechts abbiegen'], 3: ['↻', 'in den Kreisverkehr fahren'],
+                5: ['⤴', 'die Ausfahrt nehmen'], 6: ['↖', 'links halten'], 7: ['↗', 'rechts halten'] };
+let ton = gemerkt('ton') === 'an', gesagt = new Set();
+function sprich(text) {
+  if (ton && window.AndroidSprache) { AndroidSprache.sprich(text); return; }   // in der App
+  if (!ton || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const s = new SpeechSynthesisUtterance(text); s.lang = 'de-DE'; speechSynthesis.speak(s);
+}
+const weite = m => m >= 1000 ? (m / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m';
+
+function hinweisZeigen(d, weg) {
+  const feld = $('abbiegen');
+  const h = route && weg && weg.abstand <= 120 ? (route.hinweise || []).find(h => h[0] > weg.index) : null;
+  if (!h) { feld.style.display = 'none'; return; }
+  const l = route.linie;
+  let strecke = Math.hypot(l[weg.index + 2] - d.x, l[weg.index + 3] - d.z);   // Spielwelt-Einheiten
+  for (let i = weg.index + 2; i < h[0]; i += 2) strecke += Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]);
+  const [zeichen, text] = ARTEN[h[1]];
+  const satz = h[1] === 3 && h[2] > 0 && h[2] <= 6 ? `im Kreisverkehr die ${h[2]}. Ausfahrt nehmen` : text;
+  const meter = strecke * 19;                      // auf den Maßstab der Spielkarte gerechnet
+  $('pfeil').textContent = zeichen;
+  $('abstand').textContent = weite(meter);
+  $('abbiegetext').textContent = satz[0].toUpperCase() + satz.slice(1);
+  feld.style.display = 'flex';
+  const wo = l[h[0]] + ',' + l[h[0] + 1];
+  if (strecke < 90) {
+    if (!gesagt.has(wo + 'jetzt')) { gesagt.add(wo + 'jetzt'); gesagt.add(wo); sprich('Jetzt ' + satz); }
+  } else if (strecke < 380 && !gesagt.has(wo)) {
+    gesagt.add(wo); sprich(`In ${weite(meter).replace(' km', ' Kilometern').replace(' m', ' Metern')} ${satz}`);
+  }
+}
+
+// ---------- Auftragskarte und Abrechnung ----------
+let buchStand = null, offeneKarte = null;
+const euro = wert => Math.round(wert).toLocaleString('de-DE') + ' €';
+const spritpreis = () => Number(gemerkt('spritpreis')) || 1.5;
+
+function element(art, text, klasse) {             // Texte aus dem Spiel nie als HTML einsetzen
+  const e = document.createElement(art);
+  e.textContent = text; if (klasse) e.className = klasse;
+  return e;
+}
+function zeile(name, wert, klasse) {
+  const z = element('div', '', 'zeile' + (klasse === 'summe' ? ' summe' : ''));
+  z.append(element('span', name), element('span', wert, klasse === 'summe' ? '' : klasse));
+  return z;
+}
+
+function karteZeigen(art) {
+  const blatt = $('blatt'), a = buchStand && (art === 'auftrag' ? buchStand.aktuell : buchStand.abrechnung);
+  if (!a) return;
+  offeneKarte = art;
+  const bus = a.art === 'bus', wort = bus ? 'Busfahrt' : 'Auftrag';
+  const kopf = art === 'auftrag' ? (bus ? 'Neue Busfahrt' : 'Neuer Auftrag') : wort + (a.geliefert ? ' abgeschlossen ✔' : ' abgebrochen');
+  blatt.replaceChildren(element('h2', kopf), element('h1', a.fracht || 'Fracht'),
+    zeile('Von', a.von + (a.von_firma ? ' · ' + a.von_firma : '')),
+    zeile('Nach', a.nach + (a.nach_firma ? ' · ' + a.nach_firma : '')));
+  if (bus) a.haltestellen.forEach((h, i) => blatt.append(zeile(`Halt ${i + 1}: ${h.name}`, h.plan ? uhr(h.plan % 1440) : '–')));
+  if (art === 'auftrag' && bus) {
+    if (a.km_geplant) blatt.append(zeile('Entfernung', a.km_geplant + ' km'));
+    if (a.verguetung) blatt.append(zeile('Vergütung', euro(a.verguetung), 'summe'));
+  } else if (art === 'auftrag') {
+    blatt.append(zeile('Gewicht', (a.gewicht / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' t'),
+      zeile('Entfernung', a.km_geplant + ' km'));
+    if (daten && a.frist > daten.spielzeit) blatt.append(zeile('Lieferfrist (Spielzeit)', dauer(a.frist - daten.spielzeit)));
+    blatt.append(zeile('Vergütung', euro(a.verguetung), 'summe'));
+  }
+  // Kosten: beim laufenden Auftrag bisher angefallen
+  const sprit = a.liter * spritpreis();
+  if (art === 'abrechnung') {
+    if (a.geliefert) blatt.append(zeile('Gefahren', Math.round(a.km) + ' km'), zeile('Dauer (Spielzeit)', dauer(a.dauer_min)),
+      bus ? zeile('Fahrgastzufriedenheit', Math.round(a.zufriedenheit * 100) + ' %') : zeile('Frachtschaden', Math.round(a.schaden * 100) + ' %'),
+      zeile('Erfahrung', '+' + a.xp + ' XP'));
+    if (a.geliefert && a.verguetung) blatt.append(zeile('Angeboten', euro(a.verguetung)));
+    blatt.append(zeile(a.geliefert ? 'Ausgezahlt' : 'Vertragsstrafe', euro(a.erloes), a.erloes >= 0 ? 'plus' : 'minus'));
+  }
+  const kosten = [['Maut', a.maut], ['Fähre', a.faehre], ['Zug', a.zug], ['Strafen', a.strafe]];
+  for (const [name, wert] of kosten) if (wert) blatt.append(zeile(name, '− ' + euro(wert), 'minus'));
+  if (a.liter) blatt.append(zeile(`Tanken: ${a.tankstopps}× · ${a.liter} l (geschätzt)`, '− ' + euro(sprit), 'minus'));
+  if (art === 'abrechnung') {
+    const gewinn = a.erloes - a.maut - a.faehre - a.zug - a.strafe - sprit;
+    const z = zeile('Gewinn', euro(gewinn), 'summe'); z.lastChild.className = gewinn >= 0 ? 'plus' : 'minus';
+    blatt.append(z);
+  }
+  const zu = element('button', art === 'auftrag' ? 'Los geht’s' : 'Schließen', 'haupt');
+  zu.onclick = () => { $('dialog').style.display = 'none'; offeneKarte = null; };
+  blatt.append(zu);
+  if (a.liter) {
+    const preis = element('button', `Spritpreis ändern (${spritpreis().toLocaleString('de-DE')} €/l)`, 'neben');
+    preis.onclick = () => {
+      const neu = parseFloat((prompt('Preis je Liter in Euro', spritpreis()) || '').replace(',', '.'));
+      if (neu > 0) { merken('spritpreis', neu); karteZeigen(art); }
+    };
+    blatt.append(preis);
+  }
+  if (art === 'auftrag' && buchStand.abrechnung) {
+    const letzte = element('button', 'Letzte Abrechnung ansehen', 'neben');
+    letzte.onclick = () => karteZeigen('abrechnung');
+    blatt.append(letzte);
+  }
+  $('dialog').style.display = 'flex';
+}
+
+function auftragPruefen(buch) {                   // jede Karte öffnet sich nur einmal von selbst
+  if (!buch) return;
+  buchStand = buch;
+  const { aktuell, abrechnung } = buch;
+  const fertig = abrechnung ? String(abrechnung.nummer) : '';
+  const neu = aktuell ? String(aktuell.nummer) : '';
+  if (fertig && gemerkt('gesehen-abrechnung') !== fertig) { merken('gesehen-abrechnung', fertig); karteZeigen('abrechnung'); }
+  else if (neu && !offeneKarte && gemerkt('gesehen-auftrag') !== neu) { merken('gesehen-auftrag', neu); karteZeigen('auftrag'); }
+}
+$('buch').onclick = () => {
+  if (buchStand && buchStand.aktuell) karteZeigen('auftrag');
+  else if (buchStand && buchStand.abrechnung) karteZeigen('abrechnung');
+  else melden('Noch kein Auftrag im Fahrtenbuch');
+};
+
+// ---------- Kartenausschnitt: einmal vorbereiten, dann oft zeichnen ----------
+async function karteLaden() {
+  if (!truck && !daten) return;
+  const d = frei || daten;                        // Ausschnitt dort laden, wo man hinschaut
+  // in festen Stufen, damit beim Zoomen nicht ständig neu geladen wird
+  const noetig = Math.hypot(leinwand.clientWidth, leinwand.clientHeight) / zoom;
+  const radius = Math.min(300000, Math.round(2500 * 1.6 ** Math.max(0, Math.ceil(Math.log(noetig / 2500) / Math.log(1.6)))));
+  if (laedt || (mitte && radius === radiusGeladen && Math.hypot(d.x - mitte[0], d.z - mitte[1]) < radius / 4)) return;
+  laedt = true;
+  try {
+    const u = await (await fetch(`/strassen?x=${d.x}&z=${d.z}&r=${radius}`)).json();
+    const pfad = (p, l) => { p.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) p.lineTo(l[i], l[i + 1]); };
+    const strassen = new Path2D(), hoefe = new Path2D();
+    for (const l of u.strassen) pfad(strassen, l);
+    for (const l of u.hoefe) { pfad(hoefe, l); hoefe.closePath(); }
+    const land = new Path2D(), grenzen = new Path2D(), faehren = new Path2D();
+    const flaechen = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    for (const l of u.land) pfad(land, l);
+    for (const l of u.grenzen) pfad(grenzen, l);
+    for (const l of u.faehren) pfad(faehren, l);
+    for (const [farbe, l] of u.flaechen) pfad(flaechen[farbe] || flaechen[0], l);
+    welt = { land, grenzen, faehren, flaechen, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder };
+    mitte = [d.x, d.z]; radiusGeladen = radius;
+  } finally { laedt = false; }
+}
+
+// ---------- Route ----------
+async function routePruefen(d) {
+  const weg = route ? naechster(route.linie, d.x, d.z) : null;
+  if (weg) routeAb = weg.index;
+  hinweisZeigen(d, weg);
+  if (rechnet) return;
+  const auftrag = d.auftrag ? d.stadt_id + '|' + d.firma + (d.bus ? '|' + d.bus.naechste : '') : '';
+  const schluessel = punkte.length || auftrag ? punkte.join(';') + '#' + auftrag : '';
+  const abseits = weg && weg.abstand > 120 && Date.now() - letzteRoute > 8000;
+  const erneut = schluessel && !route && Date.now() - letzteRoute > 15000;
+  if (schluessel === routenSchluessel && !abseits && !erneut) return;
+  routenSchluessel = schluessel; letzteRoute = Date.now();
+  if (!schluessel) { route = null; melden('Auftrag annehmen oder auf die Karte tippen'); return; }
+  rechnet = true;
+  try {
+    melden('Route wird berechnet …');
+    const antwort = await (await fetch('/route?punkte=' + encodeURIComponent(punkte.join(';')))).json();
+    route = antwort.linie ? antwort : null; routeAb = 0;
+    melden(antwort.fehler || `Route: ca. ${Math.round(antwort.km)} km` + (punkte.length ? ` · ${punkte.length} eigene Wegpunkte` : ''));
+  } finally { rechnet = false; }
+}
+
+function naechster(linie, x, z) {                 // nächstgelegenes Stück der Route
+  let abstand = Infinity, index = 0;
+  for (let i = 0; i + 3 < linie.length; i += 2) {
+    const ax = linie[i], az = linie[i + 1], bx = linie[i + 2] - ax, bz = linie[i + 3] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+    const d = Math.hypot(x - ax - t * bx, z - az - t * bz);
+    if (d < abstand) { abstand = d; index = i; }
+  }
+  return { abstand, index };
+}
+
+// ---------- Zeichnen (bei jedem Bild, mit geglätteter Bewegung) ----------
+let vorher = performance.now();
+function bewegen(jetzt) {
+  const dt = Math.min(0.1, (jetzt - vorher) / 1000); vorher = jetzt;
+  if (!daten) return;
+  // zwischen zwei Meldungen die Position anhand des Tempos vorausschätzen
+  const voraus = daten.pause ? 0 : Math.max(0, Math.min(0.3, (jetzt - datenZeit) / 1000));
+  const w = daten.kurs * 2 * Math.PI;
+  const x = daten.x - Math.sin(w) * daten.v * voraus, z = daten.z - Math.cos(w) * daten.v * voraus;
+  if (!truck || Math.hypot(x - truck.x, z - truck.z) > 200) { truck = { x, z, kurs: daten.kurs }; return; }
+  const anteil = 1 - Math.exp(-dt * 10);
+  truck.x += (x - truck.x) * anteil;
+  truck.z += (z - truck.z) * anteil;
+  let dk = daten.kurs - truck.kurs; dk -= Math.round(dk);      // kürzeste Drehrichtung
+  truck.kurs += dk * anteil;
+}
+
+function bildschirm(x, z) {                       // Spielkoordinaten -> Bildpunkte
+  const k = kamera(), dx = (x - k.x) * zoom, dz = (z - k.z) * zoom;
+  return [k.bx + dx * Math.cos(k.w) - dz * Math.sin(k.w), k.by + dx * Math.sin(k.w) + dz * Math.cos(k.w)];
+}
+
+function ort(px, py) {                            // Bildpunkte -> Spielkoordinaten
+  const k = kamera(), dx = (px - k.bx) / zoom, dy = (py - k.by) / zoom;
+  return [k.x + dx * Math.cos(k.w) + dy * Math.sin(k.w), k.z - dx * Math.sin(k.w) + dy * Math.cos(k.w)];
+}
+
+function zeichnen(jetzt) {
+  requestAnimationFrame(zeichnen);
+  bewegen(jetzt);
+  if (!truck || !welt) return;
+  $('nord').firstElementChild.style.transform = `rotate(${kamera().w}rad)`;
+  const f = Math.min(2, window.devicePixelRatio || 1);
+  const breite = leinwand.clientWidth, hoehe = leinwand.clientHeight;
+  if (leinwand.width !== Math.round(breite * f) || leinwand.height !== Math.round(hoehe * f)) {
+    leinwand.width = Math.round(breite * f); leinwand.height = Math.round(hoehe * f);
+  }
+  stift.setTransform(f, 0, 0, f, 0, 0);
+  stift.clearRect(0, 0, breite, hoehe);
+  stift.lineCap = stift.lineJoin = 'round';
+
+  // Flächen und Straßen direkt in Spielkoordinaten
+  stift.save();
+  const k = kamera();
+  stift.translate(k.bx, k.by);
+  stift.rotate(k.w); stift.scale(zoom, zoom); stift.translate(-k.x, -k.z);
+  // von unten nach oben: Land, Grenzen, Flächen, Höfe, Fähren, Straßen
+  stift.fillStyle = '#262d38'; stift.fill(welt.land);
+  stift.strokeStyle = '#66788f'; stift.lineWidth = 1.5 / zoom; stift.stroke(welt.grenzen);
+  ['#3d4654', '#4d4936', '#574631', '#2e4538'].forEach((farbe, i) => { stift.fillStyle = farbe; stift.fill(welt.flaechen[i]); });
+  stift.fillStyle = '#35465c'; stift.fill(welt.hoefe);
+  stift.setLineDash([5 / zoom, 7 / zoom]); stift.lineCap = 'butt';
+  stift.strokeStyle = 'rgba(127, 182, 232, 0.32)'; stift.lineWidth = 1 / zoom; stift.stroke(welt.faehren);
+  stift.setLineDash([]); stift.lineCap = 'round';
+  stift.strokeStyle = '#9dadc4';
+  stift.lineWidth = Math.max(0.8, Math.min(3.5, zoom * 90)) / zoom; stift.stroke(welt.strassen);
+  if (route) {
+    const l = route.linie;
+    const zurSee = new Set(route.faehre), land = new Path2D(), see = new Path2D();
+    let x = truck.x, z = truck.z;
+    for (let i = routeAb + 2; i + 1 < l.length; i += 2) {
+      const p = zurSee.has(i - 2) ? see : land;
+      p.moveTo(x, z); x = l[i]; z = l[i + 1]; p.lineTo(x, z);
+    }
+    stift.strokeStyle = '#2dd4ff'; stift.lineWidth = 6 / zoom; stift.stroke(land);
+    stift.setLineDash([6 / zoom, 8 / zoom]); stift.lineCap = 'butt';
+    stift.lineWidth = 2 / zoom; stift.stroke(see);
+    stift.setLineDash([]); stift.lineCap = 'round';
+  }
+  stift.restore();
+  beschriften(breite, hoehe);
+  blitzerZeichnen();
+
+  punkte.forEach((p, i) => {
+    const [x, y] = bildschirm(...p.split(',').map(Number));
+    stift.beginPath(); stift.arc(x, y, 11, 0, 7); stift.fillStyle = '#ffb020'; stift.fill();
+    stift.fillStyle = '#000'; stift.font = '600 14px system-ui'; stift.textAlign = 'center'; stift.fillText(i + 1, x, y + 5);
+  });
+  const [x, y] = bildschirm(truck.x, truck.z);
+  stift.save(); stift.translate(x, y); stift.rotate(kamera().w - truck.kurs * 2 * Math.PI);
+  stift.beginPath(); stift.moveTo(0, -15); stift.lineTo(11, 12); stift.lineTo(0, 6); stift.lineTo(-11, 12); stift.closePath();
+  stift.fillStyle = '#ff5a36'; stift.fill(); stift.strokeStyle = '#fff'; stift.lineWidth = 2; stift.stroke(); stift.restore();
+}
+
+function beschriften(breite, hoehe) {
+  const belegt = [];                              // damit sich Namen nicht überlappen
+  const frei_ = (x, y, w) => {
+    if (belegt.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < 15)) return false;
+    belegt.push({ x, y, w }); return true;
+  };
+  const sichtbar = (x, y) => x > -40 && y > -20 && x < breite + 40 && y < hoehe + 20;
+  stift.textAlign = 'center';
+  if (zoom < 0.012) {                             // Ländernamen nur weit herausgezoomt
+    stift.font = '700 13px system-ui'; stift.fillStyle = '#8fa3bf';
+    for (const [name, gx, gz] of welt.laender) {
+      const [x, y] = bildschirm(gx, gz), text = name.toUpperCase();
+      if (sichtbar(x, y) && frei_(x, y, stift.measureText(text).width)) stift.fillText(text, x, y);
+    }
+  }
+  stift.font = '600 14px system-ui'; stift.fillStyle = '#fff';
+  for (const [name, gx, gz] of zoom < 0.006 ? [] : welt.staedte) {   // ganz weit: nur Länder
+    const [x, y] = bildschirm(gx, gz);
+    if (sichtbar(x, y) && frei_(x, y, stift.measureText(name).width)) stift.fillText(name, x, y);
+  }
+  if (zoom >= 0.02) schilderZeichnen(sichtbar, frei_);
+  if (zoom < 0.09) return;                        // Firmen erst beim Hineinzoomen
+  for (const [art, name, gx, gz] of welt.orte) {
+    const [x, y] = bildschirm(gx, gz);
+    if (!sichtbar(x, y)) continue;
+    stift.beginPath(); stift.arc(x, y, art === 'company' ? 4 : 8, 0, 7);
+    stift.fillStyle = art === 'company' ? '#ffd166' : art === 'gas' ? '#2fbf71' : '#3b82f6'; stift.fill();
+    stift.fillStyle = '#fff';
+    if (art !== 'company') {
+      stift.font = '700 11px system-ui'; stift.fillText(art === 'gas' ? 'T' : 'P', x, y + 4);
+    } else {
+      stift.font = '12px system-ui';
+      if (frei_(x, y - 8, stift.measureText(name).width)) { stift.fillStyle = '#ffd166'; stift.fillText(name, x, y - 8); }
+    }
+  }
+}
+
+function schilderZeichnen(sichtbar, frei_) {
+  const gezeigt = [];                             // gleiche Nummer nicht ständig wiederholen
+  stift.textAlign = 'center';
+  for (const [art, text, gx, gz] of welt.schilder) {
+    const [x, y] = bildschirm(gx, gz);
+    if (!sichtbar(x, y)) continue;
+    if (art === 'strasse') {
+      if (gezeigt.some(g => g.text === text && Math.hypot(g.x - x, g.y - y) < 180)) continue;
+      stift.font = '700 11px system-ui';
+      const w = stift.measureText(text).width + 10;
+      if (!frei_(x, y, w + 4)) continue;
+      gezeigt.push({ text, x, y });
+      // Europastraße grün, Autobahn blau, sonst gelb
+      const farbe = /^E\d/.test(text) ? '#1d8a4b' : /^(A|M|AP)\d/.test(text) ? '#1c5fc4' : '#e3b21c';
+      stift.fillStyle = farbe; stift.fillRect(x - w / 2, y - 8, w, 16);
+      stift.strokeStyle = '#fff'; stift.lineWidth = 1; stift.strokeRect(x - w / 2, y - 8, w, 16);
+      stift.fillStyle = farbe === '#e3b21c' ? '#000' : '#fff'; stift.fillText(text, x, y + 4);
+    } else if (art === 'bruecke') {
+      stift.font = 'italic 12px system-ui'; stift.fillStyle = '#b8d4f0';
+      if (zoom >= 0.05 && frei_(x, y, stift.measureText(text).width)) stift.fillText(text, x, y);
+    } else if (zoom >= 0.05) {
+      const [zeichen, farbe] = { maut: ['€', '#8b5cf6'], waage: ['W', '#d97706'], grenze: ['G', '#64748b'] }[art];
+      stift.beginPath(); stift.arc(x, y, 8, 0, 7); stift.fillStyle = farbe; stift.fill();
+      stift.font = '700 11px system-ui'; stift.fillStyle = '#fff'; stift.fillText(zeichen, x, y + 4);
+    }
+  }
+}
+
+function blitzerZeichnen() {
+  if (zoom < 0.02) return;                       // weit herausgezoomt wäre alles voller Punkte
+  for (const [gx, gz] of daten.blitzer || []) {
+    const [x, y] = bildschirm(gx, gz);
+    stift.beginPath(); stift.arc(x, y, 10, 0, 7); stift.fillStyle = '#e53935'; stift.fill();
+    stift.strokeStyle = '#fff'; stift.lineWidth = 2; stift.stroke();
+    stift.font = '700 11px system-ui'; stift.textAlign = 'center'; stift.fillStyle = '#fff'; stift.fillText('B', x, y + 4);
+  }
+}
+
+// Warnung, wenn ein gemerkter Blitzer voraus liegt
+function blitzerWarnung(d) {
+  const w = d.kurs * 2 * Math.PI, vx = -Math.sin(w), vz = -Math.cos(w);
+  const nah = (d.blitzer || []).some(([x, z]) => {
+    const dx = x - d.x, dz = z - d.z, abstand = Math.hypot(dx, dz);
+    return abstand < 500 && (dx * vx + dz * vz) > abstand * 0.8;
+  });
+  if (nah && $('warnung').style.display !== 'block') sprich('Blitzer voraus');
+  $('warnung').style.display = nah ? 'block' : 'none';
+}
+
+// ---------- Bedienung mit den Fingern (Maus geht auch) ----------
+const finger = new Map();                         // alle Finger, die gerade aufliegen
+let weg = 0, mehrere = false;
+
+const lage = e => { const r = leinwand.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function mitteUndAbstand() {
+  const [a, b = a] = [...finger.values()];
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]),
+           w: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+}
+
+// Ansicht so setzen, dass der Kartenpunkt p unter der Bildschirmstelle (px, py) liegt
+function verschieben(p, px, py, w) {
+  const dx = (px - leinwand.clientWidth / 2) / zoom, dy = (py - leinwand.clientHeight / 2) / zoom;
+  frei = { x: p[0] - dx * Math.cos(w) - dy * Math.sin(w), z: p[1] + dx * Math.sin(w) - dy * Math.cos(w), w };
+}
+
+leinwand.addEventListener('pointerdown', e => {
+  leinwand.setPointerCapture(e.pointerId);
+  if (!finger.size) { weg = 0; mehrere = false; }
+  finger.set(e.pointerId, lage(e));
+  if (finger.size > 1) mehrere = true;
+});
+
+leinwand.addEventListener('pointermove', e => {
+  if (!finger.has(e.pointerId) || !truck) return;
+  const alt = mitteUndAbstand(), vorherige = finger.get(e.pointerId), neueLage = lage(e);
+  weg += Math.hypot(neueLage[0] - vorherige[0], neueLage[1] - vorherige[1]);
+  if (!frei && !mehrere && weg < 8) { finger.set(e.pointerId, neueLage); return; }   // nur gewackelt
+  const punkt = ort(alt.x, alt.y);
+  finger.set(e.pointerId, neueLage);
+  const neu = mitteUndAbstand();
+  if (finger.size > 1 && alt.d > 0) zoom = Math.max(0.0015, Math.min(1.2, zoom * neu.d / alt.d));
+  let w = kamera().w;
+  if (finger.size > 1) w += Math.atan2(Math.sin(neu.w - alt.w), Math.cos(neu.w - alt.w));   // Drehung
+  verschieben(punkt, neu.x, neu.y, w);
+});
+
+leinwand.addEventListener('pointerup', e => {     // kurzes Tippen setzt einen Wegpunkt
+  if (finger.delete(e.pointerId) && !finger.size && !mehrere && weg < 8 && truck && punkte.length < 10) {
+    const [x, z] = ort(...lage(e));
+    punkte.push(Math.round(x) + ',' + Math.round(z));
+  }
+});
+leinwand.addEventListener('pointercancel', e => finger.delete(e.pointerId));
+
+leinwand.addEventListener('wheel', e => {       // Mausrad am PC
+  zoom = Math.max(0.0015, Math.min(1.2, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
+}, { passive: true });
+
+function tonZeigen() { $('ton').textContent = ton ? '🔊' : '🔇'; }
+$('ton').onclick = () => {                        // Browser erlauben Sprache erst nach einem Antippen
+  ton = !ton; merken('ton', ton ? 'an' : 'aus'); tonZeigen();
+  sprich('Sprachansage an');
+};
+tonZeigen();
+
+function fenster(titel, ...inhalt) {
+  offeneKarte = 'menue';
+  const zu = element('button', 'Schließen', 'haupt');
+  zu.onclick = () => { $('dialog').style.display = 'none'; offeneKarte = null; };
+  $('blatt').replaceChildren(element('h2', titel), ...inhalt, zu);
+  $('dialog').style.display = 'flex';
+}
+
+$('suche').onclick = () => {
+  const feld = document.createElement('input'), liste = element('div', '');
+  feld.placeholder = 'Stadt oder Firma, z. B. ika kalmar';
+  let nummer = 0;
+  feld.oninput = async () => {
+    const meine = ++nummer;
+    const treffer = await (await fetch('/suche?q=' + encodeURIComponent(feld.value))).json();
+    if (meine !== nummer) return;                 // inzwischen wurde weitergetippt
+    liste.replaceChildren(...treffer.map(t => {
+      const b = element('button', '', 'treffer');
+      b.append(element('span', t.name + (t.ort ? ' · ' + t.ort : '')), element('span', t.km + ' km', 'klein'));
+      b.onclick = () => {
+        if (punkte.length < 10) punkte.push(t.x + ',' + t.z);
+        $('dialog').style.display = 'none'; offeneKarte = null; frei = null;
+      };
+      return b;
+    }));
+  };
+  fenster('Ziel suchen', feld, liste);
+  feld.focus();
+};
+
+$('einstellungen').onclick = () => {
+  const knopf = (text, tun) => { const b = element('button', text, 'haupt'); b.onclick = tun; return b; };
+  fenster('Einstellungen',
+    knopf('Ankunftszeit: ' + (real ? 'REAL' : 'SIM'), () => { $('modus').onclick(); $('einstellungen').onclick(); }),
+    knopf('Karte: ' + (fahrtrichtung ? 'Fahrtrichtung oben' : 'Norden oben'), () => { $('nord').onclick(); $('einstellungen').onclick(); }),
+    knopf(`Spritpreis: ${spritpreis().toLocaleString('de-DE')} €/l`, () => {
+      const neu = parseFloat((prompt('Preis je Liter in Euro', spritpreis()) || '').replace(',', '.'));
+      if (neu > 0) merken('spritpreis', neu);
+      $('einstellungen').onclick();
+    }));
+};
+$('zentrieren').onclick = () => { frei = null; };
+$('nord').onclick = () => { fahrtrichtung = !fahrtrichtung; frei = null; };
+$('loeschen').onclick = () => { punkte = []; };
+melden('');
+holen();
+requestAnimationFrame(zeichnen);
+</script>
+</body>
+</html>

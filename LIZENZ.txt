@@ -1,0 +1,7 @@
+MeinTruckNavi steht unter der GNU General Public License Version 3 (Text in GPL-3.0.txt).
+
+Verwendet:
+- Routenberechnung übertragen aus TruckNav-Sim (GPL-3.0)
+- Blitzer-/Haltestellenwerkzeug nutzt github.com/truckermudgeon/maps (GPL-3.0)
+- Kartendaten werden beim ersten Start von github.com/Rares-Muntean/TruckNav-Maps geladen
+- plugin/: trucksim-gps-telemetry.dll, MIT-Lizenz (plugin/LICENSE.txt)
