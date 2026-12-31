@@ -296,7 +296,9 @@ class Anfrage(BaseHTTPRequestHandler):
                 self.json({**spieldaten(), "blitzer": blitzer.alle(), "buch": auftrag.stand()})
             elif teile.path == "/strassen":
                 radius = min(float(frage["r"]), 300000)
-                self.json(KARTE.umgebung(float(frage["x"]), float(frage["z"]), radius))
+                x, z = float(frage["x"]), float(frage["z"])
+                halte = haltorte.umkreis(x, z, radius) if radius <= 45000 else []
+                self.json({**KARTE.umgebung(x, z, radius), "bushalte": halte})
             elif teile.path == "/suche":
                 self.json(suchen(frage.get("q", "")))
             elif teile.path == "/route":

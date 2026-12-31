@@ -340,7 +340,7 @@ async function karteLaden() {
     for (const l of u.grenzen) pfad(grenzen, l);
     for (const l of u.faehren) pfad(faehren, l);
     for (const [farbe, l] of u.flaechen) pfad(flaechen[farbe] || flaechen[0], l);
-    welt = { land, grenzen, faehren, flaechen, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder };
+    welt = { land, grenzen, faehren, flaechen, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
     mitte = [d.x, d.z]; radiusGeladen = radius;
   } finally { laedt = false; }
 }
@@ -483,6 +483,7 @@ function beschriften(breite, hoehe) {
     if (sichtbar(x, y) && frei_(x, y, stift.measureText(name).width)) stift.fillText(name, x, y);
   }
   if (zoom >= 0.02) schilderZeichnen(sichtbar, frei_);
+  if (zoom >= 0.03) haltestellenZeichnen(sichtbar);
   if (zoom < 0.09) return;                        // Firmen erst beim Hineinzoomen
   for (const [art, name, gx, gz] of welt.orte) {
     const [x, y] = bildschirm(gx, gz);
@@ -524,6 +525,20 @@ function schilderZeichnen(sichtbar, frei_) {
       stift.beginPath(); stift.arc(x, y, 8, 0, 7); stift.fillStyle = farbe; stift.fill();
       stift.font = '700 11px system-ui'; stift.fillStyle = '#fff'; stift.fillText(zeichen, x, y + 4);
     }
+  }
+}
+
+function haltestellenZeichnen(sichtbar) {        // gelber Kreis mit grünem H
+  const r = zoom >= 0.07 ? 9 : 6;
+  stift.textAlign = 'center';
+  stift.font = `800 ${r + 3}px system-ui`;
+  for (const [gx, gz] of welt.bushalte) {
+    const [x, y] = bildschirm(gx, gz);
+    if (!sichtbar(x, y)) continue;
+    stift.beginPath(); stift.arc(x, y, r, 0, 7);
+    stift.fillStyle = '#ffd400'; stift.fill();
+    stift.strokeStyle = '#0b7a3b'; stift.lineWidth = 2; stift.stroke();
+    stift.fillStyle = '#0b7a3b'; stift.fillText('H', x, y + r / 2);
   }
 }
 
