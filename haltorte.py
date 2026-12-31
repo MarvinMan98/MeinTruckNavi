@@ -52,7 +52,7 @@ def ort(halt, staedte):
     return mitte
 
 
-def beobachten(liste, fahrt, x, z, schreiben=True):
+def beobachten(liste, fahrt, x, z, schreiben=True, mitschnitt=False):
     """Merkt sich den Platz, an dem eine Haltestelle abgehakt wurde, und protokolliert die Rohdaten."""
     global geschrieben
     for h in fahrt["haltestellen"]:
@@ -61,7 +61,7 @@ def beobachten(liste, fahrt, x, z, schreiben=True):
             if schreiben:
                 GELERNT.write_text(json.dumps(gelernt), encoding="utf-8")
         vorher[h["id"]] = h["erledigt"]
-    if schreiben and liste != geschrieben:
+    if schreiben and mitschnitt and liste != geschrieben:
         geschrieben = list(liste)
         with MITSCHNITT.open("a", encoding="utf-8") as datei:
             datei.write(json.dumps({"x": round(x), "z": round(z), "werte": liste}, ensure_ascii=False) + "\n")

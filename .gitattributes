@@ -1,3 +1,5 @@
 *.bat text eol=crlf
 ANLEITUNG.txt text eol=crlf
 *.dll binary
+ANLEITUNG_SPIELER.txt text eol=crlf
+*.ico binary

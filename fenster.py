@@ -12,7 +12,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
-from pfade import DATEN, MITGELIEFERT
+from pfade import DATEN, DEV, MITGELIEFERT
 
 GRUND, KARTE, TEXT, GRAU = "#14202b", "#1e2d3b", "#ffffff", "#9fb3c4"
 BLAU, GRUEN, GELB, ROT = "#35a7ff", "#3ddc84", "#ffc247", "#ff5d5d"
@@ -98,9 +98,22 @@ def blitzer_auslesen():
 
 
 def anleitung():
-    ziel = DATEN / "ANLEITUNG.txt"
-    shutil.copyfile(MITGELIEFERT / "ANLEITUNG.txt", ziel)
+    name = "ANLEITUNG.txt" if DEV else "ANLEITUNG_SPIELER.txt"
+    ziel = DATEN / name
+    shutil.copyfile(MITGELIEFERT / name, ziel)
     os.startfile(ziel)
+
+
+def plugin_da():
+    """True, wenn im gefundenen Spielordner genau unser Plugin liegt."""
+    ordner = spielordner()
+    if not ordner:
+        return False
+    ziel = ordner / "bin" / "win_x64" / "plugins" / DLL
+    try:
+        return filecmp.cmp(MITGELIEFERT / "plugin" / DLL, ziel, shallow=False)
+    except OSError:
+        return False
 
 
 def qr_zeichnen(flaeche, text):
@@ -142,57 +155,101 @@ def zeigen(arbeit, adresse, spiel, handy_zuletzt, version):
             stand["fehler"] = str(fehler)
 
     w = tk.Tk()
-    w.title("MeinTruckNavi")
-    w.configure(bg=GRUND, padx=22, pady=16)
+    titel = "MeinTruckNavi Dev" if DEV else "MeinTruckNavi"
+    w.title(titel)
+    w.configure(bg=GRUND, padx=22, pady=18)
     w.resizable(False, False)
+    try:
+        w.iconbitmap(MITGELIEFERT / "symbol.ico")
+    except tk.TclError:
+        pass
 
-    tk.Label(w, text="MeinTruckNavi", bg=GRUND, fg=TEXT, font=("Segoe UI Semibold", 20)).pack(anchor="w")
-    tk.Label(w, text=f"Version {version}", bg=GRUND, fg=GRAU, font=("Segoe UI", 9)).pack(anchor="w")
+    def schrift(eltern, text, groesse=10, farbe=TEXT, fett=False, grund=GRUND):
+        return tk.Label(eltern, text=text, bg=grund, fg=farbe,
+                        font=("Segoe UI Semibold" if fett else "Segoe UI", groesse))
 
-    def karte():
-        r = tk.Frame(w, bg=KARTE, padx=14, pady=10)
-        r.pack(fill="x", pady=(10, 0))
-        return r
+    def karte(eltern):
+        return tk.Frame(eltern, bg=KARTE, padx=16, pady=12, highlightthickness=1,
+                        highlightbackground="#2d4154")
 
-    status = karte()
+    # Kopf mit Symbol
+    kopf = tk.Frame(w, bg=GRUND)
+    kopf.pack(fill="x")
+    zeichen = tk.Canvas(kopf, width=44, height=44, bg=KARTE, highlightthickness=0)
+    zeichen.create_polygon(22, 7, 34, 35, 22, 29, 10, 35, fill=BLAU)
+    zeichen.pack(side="left", padx=(0, 12))
+    namen = tk.Frame(kopf, bg=GRUND)
+    namen.pack(side="left")
+    schrift(namen, titel, 18, fett=True).pack(anchor="w")
+    schrift(namen, f"Version {version}", 9, GRAU).pack(anchor="w")
+
+    status = karte(w)
+    status.pack(fill="x", pady=(14, 0))
     zeilen = {}
-    for name in ("Navi", "Spiel", "Handy"):
-        z = tk.Frame(status, bg=KARTE)
-        z.pack(fill="x", pady=1)
-        punkt = tk.Label(z, text="●", bg=KARTE, fg=GRAU, font=("Segoe UI", 12))
+    for spalte, name in enumerate(("Navi", "Spiel", "Handy")):
+        feld = tk.Frame(status, bg=KARTE)
+        feld.grid(row=0, column=spalte, sticky="w")
+        punkt = schrift(feld, "●", 12, GRAU, grund=KARTE)
         punkt.pack(side="left")
-        tk.Label(z, text=name, bg=KARTE, fg=TEXT, width=7, anchor="w", font=("Segoe UI", 10)).pack(side="left")
-        wert = tk.Label(z, text="", bg=KARTE, fg=GRAU, anchor="w", font=("Segoe UI", 10))
-        wert.pack(side="left")
+        schrift(feld, name, 10, fett=True, grund=KARTE).pack(side="left", padx=(4, 0))
+        wert = schrift(status, "", 9, GRAU, grund=KARTE)
+        wert.grid(row=1, column=spalte, sticky="w")
         zeilen[name] = (punkt, wert)
+    status.columnconfigure((0, 1, 2), weight=1, uniform="s")
 
-    mitte = karte()
-    tk.Label(mitte, text="In der Handy-App eingeben", bg=KARTE, fg=GRAU, font=("Segoe UI", 10)).pack()
+    mitte = karte(w)
+    mitte.pack(fill="x", pady=(10, 0))
+    links = tk.Frame(mitte, bg=KARTE)
+    links.pack(side="left", fill="y")
+    schrift(links, "In der Handy-App eingeben", 10, GRAU, grund=KARTE).pack(anchor="w", pady=(8, 0))
     ohne_http = adresse.removeprefix("http://")
-    tk.Label(mitte, text=ohne_http, bg=KARTE, fg=BLAU, font=("Consolas", 22, "bold")).pack(pady=4)
+    tk.Label(links, text=ohne_http, bg=KARTE, fg=BLAU, font=("Consolas", 18, "bold")).pack(anchor="w", pady=6)
 
     def kopieren():
         w.clipboard_clear()
         w.clipboard_append(ohne_http)
 
-    knopf(mitte, "Adresse kopieren", kopieren, GRUND).pack()
-    qr = tk.Canvas(mitte, width=168, height=168, bg="white", highlightthickness=0)
+    knopf(links, "Adresse kopieren", kopieren, GRUND).pack(anchor="w")
+    rechts = tk.Frame(mitte, bg=KARTE)
+    rechts.pack(side="right", padx=(18, 0))
+    qr = tk.Canvas(rechts, width=140, height=140, bg="white", highlightthickness=0)
     if qr_zeichnen(qr, adresse):
-        qr.pack(pady=(10, 4))
-        tk.Label(mitte, text="Ohne App: mit der Handykamera scannen", bg=KARTE, fg=GRAU,
-                 font=("Segoe UI", 9)).pack()
+        qr.pack()
+        schrift(rechts, "Ohne App: scannen", 9, GRAU, grund=KARTE).pack(pady=(4, 0))
 
-    knoepfe = tk.Frame(w, bg=GRUND)
-    knoepfe.pack(fill="x", pady=(12, 0))
-    for i, (text, befehl) in enumerate((
-            ("Plugin installieren", plugin_installieren),
+    eintraege = [
+        ("Plugin installieren", plugin_installieren),
+        ("App fürs Handy", lambda: webbrowser.open("https://github.com/MarvinMan98/MeinTruckNavi/releases/latest")),
+        ("Anleitung", anleitung),
+    ]
+    if DEV:
+        eintraege += [
             ("Blitzer und Haltestellen", blitzer_auslesen),
-            ("Anleitung", anleitung),
-            ("App fürs Handy", lambda: webbrowser.open(
-                "https://github.com/MarvinMan98/MeinTruckNavi/releases/latest")))):
-        knopf(knoepfe, text, befehl).grid(row=i // 2, column=i % 2, sticky="ew", padx=3, pady=3)
-    knoepfe.columnconfigure((0, 1), weight=1, uniform="k")
-    meldung = tk.Label(w, text="", bg=GRUND, fg=GRAU, font=("Segoe UI", 9), wraplength=360, justify="left")
+            ("Datenordner öffnen", lambda: os.startfile(DATEN)),
+            ("Protokoll öffnen", lambda: os.startfile(DATEN / "navi_protokoll.txt")),
+        ]
+    knoepfe = tk.Frame(w, bg=GRUND)
+    knoepfe.pack(fill="x", pady=(10, 0))
+    gemacht = []
+    for i, (text, befehl) in enumerate(eintraege):
+        k = knopf(knoepfe, text, befehl)
+        k.grid(row=i // 3, column=i % 3, sticky="ew", padx=3, pady=3)
+        gemacht.append(k)
+    knoepfe.columnconfigure((0, 1, 2), weight=1, uniform="k")
+
+    def plugin_knopf():
+        """Blau, solange das Plugin fehlt; danach mit Haken."""
+        da = plugin_da()
+        gemacht[0].configure(text="✓ Plugin installiert" if da else "Plugin installieren",
+                             bg=KARTE if da else "#2563eb")
+
+    def installieren():
+        plugin_installieren()
+        plugin_knopf()
+
+    gemacht[0].configure(command=installieren)
+    plugin_knopf()
+    meldung = tk.Label(w, text="", bg=GRUND, fg=GRAU, font=("Segoe UI", 9), wraplength=400, justify="left")
     meldung.pack(anchor="w", pady=(8, 0))
 
     def setzen(name, farbe, text):
@@ -209,7 +266,7 @@ def zeigen(arbeit, adresse, spiel, handy_zuletzt, version):
         elif d is None:
             setzen("Navi", GELB, "startet ...")
         else:
-            setzen("Navi", GRUEN, "läuft (dieses Fenster offen lassen)")
+            setzen("Navi", GRUEN, "läuft")
         if d and d.get("verbunden"):
             setzen("Spiel", GRUEN, "verbunden")
         else:
@@ -217,8 +274,9 @@ def zeigen(arbeit, adresse, spiel, handy_zuletzt, version):
         if time.time() - handy_zuletzt() < 3:
             setzen("Handy", GRUEN, "verbunden")
         else:
-            setzen("Handy", GRAU, "noch nicht verbunden")
-        meldung["text"] = stand["fehler"] or ("" if d else protokoll.zeile)
+            setzen("Handy", GRAU, "nicht verbunden")
+        meldung["text"] = stand["fehler"] or (
+            "Dieses Fenster offen lassen, solange du fährst." if d else protokoll.zeile)
         w.after(500, takt)
 
     threading.Thread(target=hintergrund, daemon=True).start()
