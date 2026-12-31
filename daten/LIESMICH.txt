@@ -1,0 +1,1 @@
+Hier liegen blitzer_fest.json und bushalte.json. Sie werden in die EXE eingebaut.

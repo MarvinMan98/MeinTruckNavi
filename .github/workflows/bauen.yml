@@ -16,7 +16,7 @@ jobs:
         run: |
           pip install pyinstaller qrcode
           echo "VERSION = $GITHUB_RUN_NUMBER" > version.py
-          pyinstaller --onefile --windowed --name MeinTruckNavi --add-data "anzeige.html;." --add-data "ANLEITUNG.txt;." --add-data "plugin;plugin" --add-data "blitzer_werkzeug;blitzer_werkzeug" navi.py
+          pyinstaller --onefile --windowed --name MeinTruckNavi --add-data "anzeige.html;." --add-data "ANLEITUNG.txt;." --add-data "plugin;plugin" --add-data "blitzer_werkzeug;blitzer_werkzeug" --add-data "daten;daten" navi.py
       - name: EXE im Testmodus starten
         shell: bash
         run: |

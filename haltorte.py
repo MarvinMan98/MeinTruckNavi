@@ -1,5 +1,5 @@
 """Wo liegt eine Bushaltestelle? Selbst angefahrene, sonst aus den Spieldateien, sonst Stadtmitte."""
-from pfade import DATEN
+from pfade import DATEN, spieldatei
 import json
 import math
 import re
@@ -18,7 +18,7 @@ def laden(datei, sonst):
 
 
 gelernt = laden(GELERNT, {})                 # Kennung -> [x, z]
-aus_spiel = laden(ORDNER / "bushalte.json", [])
+aus_spiel = laden(spieldatei("bushalte.json"), [])
 vorher = {}                                  # Kennung -> war schon erledigt?
 geschrieben = None
 
