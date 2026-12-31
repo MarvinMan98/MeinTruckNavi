@@ -87,7 +87,8 @@ def plugin_installieren():
 
 def blitzer_auslesen():
     if not messagebox.askokcancel("Blitzer und Haltestellen",
-                                  "Dafür müssen Node.js und die Microsoft C++ Build Tools installiert sein "
+                                  "Normalerweise nicht nötig: Die Daten sind eingebaut.\n\n"
+                                  "Zum Selbst-Auslesen müssen Node.js und die Microsoft C++ Build Tools installiert sein "
                                   "(siehe Anleitung).\nETS2 vorher schließen.\n\n"
                                   "Danach MeinTruckNavi neu starten."):
         return

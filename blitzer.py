@@ -1,5 +1,5 @@
 """Merkt sich Blitzer: Jedes Mal, wenn das Spiel "geblitzt" meldet, wird die Stelle gespeichert."""
-from pfade import DATEN
+from pfade import DATEN, spieldatei
 import json
 import math
 import threading
@@ -16,7 +16,7 @@ except (OSError, ValueError):
 
 # alle festen Blitzer aus den Spieldateien (siehe blitzer_werkzeug)
 try:
-    fest = json.loads((DATEN / "blitzer_fest.json").read_text(encoding="utf-8"))
+    fest = json.loads(spieldatei("blitzer_fest.json").read_text(encoding="utf-8"))
 except (OSError, ValueError):
     fest = []
 
