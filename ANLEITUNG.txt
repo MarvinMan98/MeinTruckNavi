@@ -1,6 +1,12 @@
 MeinTruckNavi
 =============
 
+Mit der EXE (kein Python nötig):
+   - MeinTruckNavi.exe starten
+   - Einmal auf "Plugin installieren" klicken (ETS2 vorher beenden)
+   - Am Handy die App öffnen und die angezeigte Adresse eingeben
+Die Schritte 1 bis 3 unten gelten nur für den Start über START.bat.
+
 An jemanden weitergeben: nur die Original-ZIP weitergeben, nicht deinen
 benutzten Ordner (darin liegen Fahrtenbuch und Mitschnitte). Jeder macht auf
 seinem PC die Schritte 1 bis 3 und nutzt sein eigenes Handy im eigenen WLAN.

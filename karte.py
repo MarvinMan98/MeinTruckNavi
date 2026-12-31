@@ -55,13 +55,14 @@ def lade_datei(url, ziel, groesse):
     curl = shutil.which("curl")
     if curl:
         print("Versuche es mit dem Windows-Downloader ...")
-        if subprocess.run([curl, "--location", "--fail", "--output", str(ziel), url]).returncode == 0:
+        if subprocess.run([curl, "--location", "--fail", "--output", str(ziel), url],
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0:
             return
     raise SystemExit(
         "\nDownload fehlgeschlagen. Bitte selbst herunterladen:\n"
         f"  1) Im Browser öffnen: {url}\n"
         f"  2) Die Datei als karte.zip in diesen Ordner legen: {ziel.parent}\n"
-        "  3) START.bat erneut starten.")
+        "  3) Das Programm erneut starten.")
 
 
 def herunterladen():

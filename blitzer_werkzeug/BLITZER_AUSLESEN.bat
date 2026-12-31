@@ -63,7 +63,7 @@ call npx tsx packages/clis/parser/blitzer_export.ts "%SPIEL%" "%~dp0.."
 if errorlevel 1 (popd & goto fehler)
 popd
 echo.
-echo Jetzt START.bat neu starten.
+echo Jetzt MeinTruckNavi neu starten.
 goto ende
 
 :netz
