@@ -15,8 +15,8 @@ Unter **[Releases](../../releases/latest)**:
 ## Einrichten
 
 1. ZIP entpacken (nicht nach "Programme").
-2. `plugin/trucksim-gps-telemetry.dll` in den Spielordner unter `bin\win_x64\plugins` kopieren.
-3. `MeinTruckNavi.exe` starten. Meldet Windows "Der Computer wurde geschützt": "Weitere Informationen" und "Trotzdem ausführen". Bei der Firewall nur private Netzwerke erlauben.
+2. `MeinTruckNavi.exe` starten und auf "Plugin installieren" klicken (ETS2 vorher beenden).
+3. Meldet Windows "Der Computer wurde geschützt": "Weitere Informationen" und "Trotzdem ausführen". Bei der Firewall nur private Netzwerke erlauben.
 4. APK auf dem Handy installieren (Installation aus dem Browser erlauben) und die Adresse aus dem PC-Fenster eintippen. Handy und PC im selben WLAN.
 
 Ein iPhone oder anderes Gerät kann die Adresse einfach im Browser öffnen.

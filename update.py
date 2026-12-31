@@ -20,7 +20,8 @@ def holen(url, ziel):
         with urllib.request.urlopen(url, timeout=20) as a, open(ziel, "wb") as f:
             shutil.copyfileobj(a, f)
     except OSError:
-        subprocess.run(["curl", "-s", "-L", "-f", "--max-time", "300", "-o", str(ziel), url], check=True)
+        subprocess.run(["curl", "-s", "-L", "-f", "--max-time", "300", "-o", str(ziel), url], check=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def pruefen():
@@ -60,4 +61,5 @@ def pruefen():
             rest.unlink(missing_ok=True)
     print("Update installiert, starte neu ...")
     umgebung = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-    sys.exit(subprocess.call([str(exe), *sys.argv[1:]], env=umgebung))
+    subprocess.Popen([str(exe), *sys.argv[1:]], env=umgebung)
+    return True

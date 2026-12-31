@@ -187,6 +187,8 @@ def demo_position():
 
 
 letzte_daten = {"verbunden": False}
+bereit = False
+letzte_anfrage = 0.0
 
 
 MITSCHNITT = DATEN / "auftrag_mitschnitt.txt"
@@ -288,6 +290,9 @@ class Anfrage(BaseHTTPRequestHandler):
         frage = {k: v[0] for k, v in parse_qs(teile.query).items()}
         try:
             if teile.path == "/data":
+                global letzte_anfrage
+                if self.client_address[0] != "127.0.0.1":
+                    letzte_anfrage = time.time()
                 self.json({**spieldaten(), "blitzer": blitzer.alle(), "buch": auftrag.stand()})
             elif teile.path == "/strassen":
                 radius = min(float(frage["r"]), 300000)
@@ -331,7 +336,7 @@ def eigene_ip():
 
 
 def starten():
-    global KARTE
+    global KARTE, bereit
     if sys.platform != "win32" and not DEMO:
         sys.exit("Ohne Windows geht nur der Testmodus: python navi.py --demo")
     KARTE = Karte()
@@ -341,19 +346,30 @@ def starten():
     print("MeinTruckNavi läuft" + (" (TESTMODUS)" if DEMO else ""))
     print(f"\n  Am Handy im Browser öffnen:  http://{eigene_ip()}:{PORT}\n")
     print("Zum Beenden dieses Fenster schließen.")
+    bereit = True
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
 
 
-if __name__ == "__main__":
+def arbeit():
+    """Im Fenster-Betrieb: erst Update prüfen, dann Navi starten."""
+    if not DEMO and update.pruefen():
+        return True
     try:
-        if not DEMO:
-            update.pruefen()
+        socket.create_connection(("127.0.0.1", PORT), timeout=1).close()
+    except OSError:
         starten()
-    except BaseException as fehler:     # als EXE: Fenster offen lassen, damit man den Fehler sieht
-        if not ALS_EXE or isinstance(fehler, KeyboardInterrupt) or getattr(fehler, "code", 1) in (0, None):
-            raise
-        traceback.print_exc()
-        input("Enter zum Schließen ...")
+    else:
+        raise RuntimeError("MeinTruckNavi läuft schon. Bitte das andere Fenster benutzen.")
+
+
+if __name__ == "__main__":
+    if ALS_EXE:
+        import fenster
+        fenster.zeigen(arbeit, f"http://{eigene_ip()}:{PORT}",
+                       lambda: letzte_daten if bereit else None,
+                       lambda: letzte_anfrage, update.VERSION)
+    else:                       # aus dem Quelltext: wie bisher im Textfenster
+        starten()
