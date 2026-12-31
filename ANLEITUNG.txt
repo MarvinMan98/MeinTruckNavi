@@ -73,8 +73,8 @@ Bedienung
    - Zahnrad: Ankunftszeit, Kartenausrichtung, Spritpreis
 
 Schilder und Blitzer
-   - Straßennummern, Maut, Waagen (W), Grenzen (G) erscheinen beim Zoomen
-   - Blitzer (B) stehen nicht in den Kartendaten: Das Navi merkt sie sich,
+   - Straßennummern, Maut, Waagen, Grenzen (eigene Symbole) erscheinen beim Zoomen
+   - Blitzer (rote Kamera) stehen nicht in den Kartendaten: Das Navi merkt sie sich,
      wenn du geblitzt wirst und das Navi am PC läuft (blitzer.json)
 
 Blitzer und Bushaltestellen auslesen (einmalig)

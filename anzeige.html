@@ -12,6 +12,7 @@
           box-shadow: 0 10px 30px rgba(0, 0, 0, .35); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
   .klein { color: #94a5bd; font-size: 12px; }
   button { border: 0; color: #fff; font: inherit; cursor: pointer; }
+  .sym { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
   .rund { border-radius: 50%; background: rgba(20, 27, 38, .92); border: 2px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
   #uhr { position: fixed; top: 10px; right: 10px; padding: 7px 12px; text-align: center; font-weight: 800; border-radius: 14px; }
   #uhr-echt { color: #7dd3fc; } #uhr-spiel { color: #fbbf24; }
@@ -64,17 +65,17 @@
 <div id="abbiegen" class="glas"><div id="pfeil"></div><div style="min-width:0"><div id="abstand"></div><div class="klein" id="abbiegetext"></div></div></div>
 <div id="uhr" class="glas"><div id="uhr-echt">–</div><div id="uhr-spiel">–</div></div>
 <div id="knoepfe">
-  <button class="rund" id="nord" title="Nord oben / Fahrtrichtung oben"><span id="nadel-n">▲</span></button>
-  <button class="rund" id="ton" title="Sprachansage">🔇</button>
-  <button class="rund" id="buch" title="Auftrag und Abrechnung">📋</button>
-  <button class="rund" id="loeschen" title="Eigene Ziele löschen">✕</button>
+  <button class="rund" id="nord" title="Nord oben / Fahrtrichtung oben"><span id="nadel-n"><svg class="sym" viewBox="0 0 24 24"><path d="M12 2l5 10H7z" fill="#ff5d5d" stroke="none"/><path d="M12 22l-5-10h10z" fill="#c9d4e3" stroke="none"/></svg></span></button>
+  <button class="rund" id="ton" title="Sprachansage"></button>
+  <button class="rund" id="buch" title="Auftrag und Abrechnung"><svg class="sym" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 17h3"/></svg></button>
+  <button class="rund" id="loeschen" title="Eigene Ziele löschen"><svg class="sym" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
 </div>
 <div id="warnung">⚠ Blitzer voraus</div>
 <div id="meldung"><span></span></div>
 <div id="gangfeld" class="rund anzeige"><div class="klein">GANG</div><div id="gang">–</div></div>
 <div id="tacho" class="rund anzeige"><div id="tempo">–</div><div class="klein">km/h</div></div>
 <div id="limit">–</div>
-<button class="rund" id="zentrieren" title="Zurück zum Truck">◎</button>
+<button class="rund" id="zentrieren" title="Zurück zum Truck"><svg class="sym" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
 <div id="tankfeld" class="rund anzeige">
   <svg viewBox="0 0 80 80"><path d="M14 36 A28 28 0 0 1 66 36" fill="none" stroke="#3b4a63" stroke-width="5"/>
     <text x="9" y="46" fill="#fff" font-size="10">E</text><text x="65" y="46" fill="#fff" font-size="10">F</text>
@@ -82,14 +83,14 @@
   <div id="tank">–</div><div class="klein" id="reichweite">–</div>
 </div>
 <div id="fuss" class="glas">
-  <button class="rund" id="suche" title="Ziel suchen">🔍</button>
+  <button class="rund" id="suche" title="Ziel suchen"><svg class="sym" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
   <div id="mitte">
     <div id="ziel">Freie Fahrt</div>
     <div class="klein" id="fracht"></div>
     <div class="klein"><span id="ankunft">–</span> · <span id="strecke">–</span> · <span id="zeit">–</span><button id="modus">SIM</button></div>
     <div class="klein" id="status">Verbinde …</div>
   </div>
-  <button class="rund" id="einstellungen" title="Einstellungen">⚙</button>
+  <button class="rund" id="einstellungen" title="Einstellungen"><svg class="sym" viewBox="0 0 24 24"><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle cx="16" cy="6" r="2.5"/><circle cx="10" cy="12" r="2.5"/><circle cx="18" cy="18" r="2.5"/></svg></button>
 </div>
 <div id="dialog"><div id="blatt" class="glas"></div></div>
 <script>
@@ -485,19 +486,51 @@ function beschriften(breite, hoehe) {
   if (zoom >= 0.02) schilderZeichnen(sichtbar, frei_);
   if (zoom >= 0.03) haltestellenZeichnen(sichtbar);
   if (zoom < 0.09) return;                        // Firmen erst beim Hineinzoomen
+  const gesetzt = [];                             // gleiche Symbole nicht übereinander
   for (const [art, name, gx, gz] of welt.orte) {
     const [x, y] = bildschirm(gx, gz);
     if (!sichtbar(x, y)) continue;
-    stift.beginPath(); stift.arc(x, y, art === 'company' ? 4 : 8, 0, 7);
-    stift.fillStyle = art === 'company' ? '#ffd166' : art === 'gas' ? '#2fbf71' : '#3b82f6'; stift.fill();
-    stift.fillStyle = '#fff';
-    if (art !== 'company') {
-      stift.font = '700 11px system-ui'; stift.fillText(art === 'gas' ? 'T' : 'P', x, y + 4);
-    } else {
-      stift.font = '12px system-ui';
-      if (frei_(x, y - 8, stift.measureText(name).width)) { stift.fillStyle = '#ffd166'; stift.fillText(name, x, y - 8); }
-    }
+    if (gesetzt.some(o => o.art === art && Math.hypot(o.x - x, o.y - y) < 22)) continue;
+    gesetzt.push({ art, x, y });
+    if (art !== 'company') { symbol(art === 'gas' ? 'gas' : 'parking', x, y, 21); continue; }
+    symbol('firma', x, y, 16);
+    stift.font = '12px system-ui'; stift.textAlign = 'center';
+    if (frei_(x, y - 14, stift.measureText(name).width)) { stift.fillStyle = '#ffd166'; stift.fillText(name, x, y - 12); }
   }
+}
+
+// Kartensymbole: Schild (Farbe, Form) mit weißem Bild auf einem 24er-Raster
+const BILDER = {
+  gas:     { farbe: '#00897b', bild: 'M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15zM4 20h11v1.6H4zM7 6.5v4h5v-4zM14 9h2a2 2 0 012 2v5a1 1 0 002 0V9.5L17 6.5l1-1 3.5 3.5V16a2.5 2.5 0 01-5 0v-5a.5.5 0 00-.5-.5h-2z' },
+  blitzer: { farbe: '#e53935', rund: true, bild: 'M4 8h4l1.5-2.5h5L16 8h4v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z' },
+  maut:    { farbe: '#7c4dff', bild: 'M4 9h3v11H4zM7 10h14v3.5H7zM10 10l-2 3.5h3l2-3.5zM15 10l-2 3.5h3l2-3.5z' },
+  waage:   { farbe: '#d97706', bild: 'M11 4h2v2h7v1.6h-7V18h3v2H8v-2h3V7.600H4V6h7zM6 7.6l3 6.4a3 3 0 01-6 0zM18 7.6l3 6.4a3 3 0 01-6 0z' },
+  grenze:  { farbe: '#546e7a', bild: 'M6 3h1.8v18H6zM7.800 4.500H19l-2.500 4 2.500 4H7.800z' },
+  firma:   { farbe: '#b7791f', bild: 'M3 20V9l9-5 9 5v11h-4v-7H7v7zM8 14h8v1.8H8zM8 17h8v1.800H8z' },
+};
+for (const b of Object.values(BILDER)) b.pfad = new Path2D(b.bild);
+
+function symbol(art, x, y, g = 20) {               // g = Kantenlänge in Bildpunkten
+  stift.save();
+  stift.translate(x - g / 2, y - g / 2);
+  stift.scale(g / 24, g / 24);
+  stift.beginPath();
+  const b = BILDER[art];
+  if (art === 'halt') stift.arc(12, 12, 12, 0, 7);
+  else if (b && b.rund) stift.arc(12, 12, 12.5, 0, 7);
+  else stift.roundRect(0, 0, 24, 24, 5);
+  stift.fillStyle = art === 'halt' ? '#ffd400' : art === 'parking' ? '#1565c0' : b.farbe;
+  stift.shadowColor = 'rgba(0,0,0,.5)'; stift.shadowBlur = 4; stift.fill(); stift.shadowBlur = 0;
+  stift.strokeStyle = art === 'halt' ? '#0b7a3b' : '#fff'; stift.lineWidth = art === 'halt' ? 2.6 : 1.6; stift.stroke();
+  if (art === 'parking' || art === 'halt') {       // die bekannten Verkehrszeichen P und H
+    stift.fillStyle = art === 'halt' ? '#0b7a3b' : '#fff';
+    stift.font = '800 17px system-ui'; stift.textAlign = 'center'; stift.textBaseline = 'middle';
+    stift.fillText(art === 'halt' ? 'H' : 'P', 12, 13);
+  } else {
+    stift.translate(2.4, 2.4); stift.scale(0.8, 0.8);
+    stift.fillStyle = '#fff'; stift.fill(b.pfad, 'evenodd');
+  }
+  stift.restore();
 }
 
 function schilderZeichnen(sichtbar, frei_) {
@@ -521,24 +554,15 @@ function schilderZeichnen(sichtbar, frei_) {
       stift.font = 'italic 12px system-ui'; stift.fillStyle = '#b8d4f0';
       if (zoom >= 0.05 && frei_(x, y, stift.measureText(text).width)) stift.fillText(text, x, y);
     } else if (zoom >= 0.05) {
-      const [zeichen, farbe] = { maut: ['€', '#8b5cf6'], waage: ['W', '#d97706'], grenze: ['G', '#64748b'] }[art];
-      stift.beginPath(); stift.arc(x, y, 8, 0, 7); stift.fillStyle = farbe; stift.fill();
-      stift.font = '700 11px system-ui'; stift.fillStyle = '#fff'; stift.fillText(zeichen, x, y + 4);
+      symbol(art, x, y, 19);
     }
   }
 }
 
-function haltestellenZeichnen(sichtbar) {        // gelber Kreis mit grünem H
-  const r = zoom >= 0.07 ? 9 : 6;
-  stift.textAlign = 'center';
-  stift.font = `800 ${r + 3}px system-ui`;
+function haltestellenZeichnen(sichtbar) {
   for (const [gx, gz] of welt.bushalte) {
     const [x, y] = bildschirm(gx, gz);
-    if (!sichtbar(x, y)) continue;
-    stift.beginPath(); stift.arc(x, y, r, 0, 7);
-    stift.fillStyle = '#ffd400'; stift.fill();
-    stift.strokeStyle = '#0b7a3b'; stift.lineWidth = 2; stift.stroke();
-    stift.fillStyle = '#0b7a3b'; stift.fillText('H', x, y + r / 2);
+    if (sichtbar(x, y)) symbol('halt', x, y, zoom >= 0.07 ? 20 : 14);
   }
 }
 
@@ -546,9 +570,7 @@ function blitzerZeichnen() {
   if (zoom < 0.02) return;                       // weit herausgezoomt wäre alles voller Punkte
   for (const [gx, gz] of daten.blitzer || []) {
     const [x, y] = bildschirm(gx, gz);
-    stift.beginPath(); stift.arc(x, y, 10, 0, 7); stift.fillStyle = '#e53935'; stift.fill();
-    stift.strokeStyle = '#fff'; stift.lineWidth = 2; stift.stroke();
-    stift.font = '700 11px system-ui'; stift.textAlign = 'center'; stift.fillStyle = '#fff'; stift.fillText('B', x, y + 4);
+    symbol('blitzer', x, y, zoom >= 0.07 ? 22 : 15);
   }
 }
 
@@ -613,7 +635,7 @@ leinwand.addEventListener('wheel', e => {       // Mausrad am PC
   zoom = Math.max(0.0015, Math.min(1.2, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
 }, { passive: true });
 
-function tonZeigen() { $('ton').textContent = ton ? '🔊' : '🔇'; }
+function tonZeigen() { $('ton').innerHTML = '<svg class="sym" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/>' + (ton ? '<path d="M16 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>' : '<path d="M16 9l6 6M22 9l-6 6"/>') + '</svg>'; }
 $('ton').onclick = () => {                        // Browser erlauben Sprache erst nach einem Antippen
   ton = !ton; merken('ton', ton ? 'an' : 'aus'); tonZeigen();
   sprich('Sprachansage an');
