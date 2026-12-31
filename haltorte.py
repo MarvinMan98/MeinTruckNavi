@@ -65,3 +65,13 @@ def beobachten(liste, fahrt, x, z, schreiben=True):
         geschrieben = list(liste)
         with MITSCHNITT.open("a", encoding="utf-8") as datei:
             datei.write(json.dumps({"x": round(x), "z": round(z), "werte": liste}, ensure_ascii=False) + "\n")
+
+
+def umkreis(x, z, radius):
+    """Alle Haltestellen für die Karte, dicht beieinanderliegende nur einmal."""
+    orte = [(h["x"], h["z"]) for h in aus_spiel] + [tuple(o) for o in list(gelernt.values())]
+    ergebnis = []
+    for a, b in orte:
+        if abs(a - x) < radius and abs(b - z) < radius and not any(math.dist((a, b), o) < 60 for o in ergebnis):
+            ergebnis.append((a, b))
+    return ergebnis
