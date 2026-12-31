@@ -124,11 +124,12 @@ public class MainActivity extends Activity {
                 JSONObject release = new JSONObject(leser.next());
                 int nummer = Integer.parseInt(release.getString("tag_name").substring(1));
                 if (nummer <= BuildConfig.VERSION_CODE) return;
+                String name = release.optString("name", "Version " + nummer);
                 Uri apk = Uri.parse("https://github.com/MarvinMan98/MeinTruckNavi/releases/latest/download/MeinTruckNavi.apk");
                 runOnUiThread(() -> {
                     if (isFinishing()) return;
                     new AlertDialog.Builder(this)
-                            .setTitle("Neue Version " + nummer)
+                            .setTitle("Neu: " + name)
                             .setMessage("Jetzt herunterladen? Danach die Datei antippen und installieren.")
                             .setPositiveButton("Herunterladen",
                                     (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, apk)))

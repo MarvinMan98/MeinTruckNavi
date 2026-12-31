@@ -11,7 +11,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode nummer
-        versionName "$nummer"
+        versionName(System.getenv("VERSION_NAME") ?: "Testbau")
     }
     buildFeatures { buildConfig true }
     signingConfigs {
