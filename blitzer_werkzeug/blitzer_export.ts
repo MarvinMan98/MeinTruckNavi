@@ -151,7 +151,7 @@ const liste = (m: Map<string, number>) => [...m].sort().map(([a, n]) => `${a}: $
 fs.writeFileSync(path.join(ziel!, 'blitzer_fest.json'), JSON.stringify(orte));
 fs.writeFileSync(path.join(ziel!, 'bushalte.json'), JSON.stringify(halte));
 fs.writeFileSync(
-  path.join(ziel!, 'blitzer_aktionen.txt'),
+  path.join(ziel!, 'auslese_protokoll.txt'),
   [
     '== Auslöser', ...liste(aktionen),
     '== Werte bei offence', ...liste(parameter),
