@@ -12,6 +12,8 @@ android {
         targetSdk 34
         versionCode nummer
         versionName(System.getenv("VERSION_NAME") ?: "Testbau")
+        // hochzählen, wenn sich an der App selbst etwas ändert (siehe android/stand.txt)
+        buildConfigField "int", "APP_STAND", rootProject.file("stand.txt").text.trim()
     }
     buildFeatures { buildConfig true }
     signingConfigs {
