@@ -86,7 +86,7 @@ Blitzer und Bushaltestellen auslesen (einmalig)
      BLITZER_AUSLESEN.bat doppelklicken
    - Danach START.bat neu starten
    - Nach Spielupdates einfach noch einmal ausführen
-   - Blitzersuche und Haltestellen sind noch in Erprobung (blitzer_aktionen.txt schicken)
+   - Blitzersuche und Haltestellen sind noch in Erprobung (auslese_protokoll.txt schicken)
 
 Wenn etwas nicht klappt: Foto/Screenshot vom schwarzen Fenster und vom Handy.
 Hinweis: Jeder in deinem WLAN kann die Anzeige öffnen (nur lesen).

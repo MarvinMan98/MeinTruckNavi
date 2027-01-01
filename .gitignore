@@ -3,7 +3,7 @@ kartendaten/
 fahrtenbuch.json
 blitzer.json
 /blitzer_fest.json
-blitzer_aktionen.txt
+auslese_protokoll.txt
 /bushalte.json
 bushalte_gelernt.json
 bus_mitschnitt.txt
