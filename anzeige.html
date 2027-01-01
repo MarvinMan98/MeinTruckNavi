@@ -362,13 +362,21 @@ async function karteLaden() {
 }
 
 // ---------- Route ----------
+const ROUTEN = { beste: 'Beste Route', schnell: 'Schnellste Route', kurz: 'Kürzeste Route' };
+let routenArt = ROUTEN[gemerkt('routenart')] ? gemerkt('routenart') : 'beste';
+function routenArtWechseln() {
+  const alle = Object.keys(ROUTEN);
+  routenArt = alle[(alle.indexOf(routenArt) + 1) % alle.length];
+  merken('routenart', routenArt);
+  route = null; routenSchluessel = ''; letzteRoute = 0;   // sofort neu rechnen
+}
 async function routePruefen(d) {
   const weg = route ? naechster(route.linie, d.x, d.z) : null;
   if (weg) routeAb = weg.index;
   hinweisZeigen(d, weg);
   if (rechnet) return;
   const auftrag = d.auftrag ? d.stadt_id + '|' + d.firma + (d.bus ? '|' + d.bus.naechste : '') : '';
-  const schluessel = punkte.length || auftrag ? punkte.join(';') + '#' + auftrag : '';
+  const schluessel = punkte.length || auftrag ? punkte.join(';') + '#' + auftrag + '#' + routenArt : '';
   const abseits = weg && weg.abstand > 120 && Date.now() - letzteRoute > 8000;
   const erneut = schluessel && !route && Date.now() - letzteRoute > 15000;
   if (schluessel === routenSchluessel && !abseits && !erneut) return;
@@ -377,9 +385,9 @@ async function routePruefen(d) {
   rechnet = true;
   try {
     melden('Route wird berechnet …');
-    const antwort = await (await fetch('/route?punkte=' + encodeURIComponent(punkte.join(';')))).json();
+    const antwort = await (await fetch('/route?art=' + routenArt + '&punkte=' + encodeURIComponent(punkte.join(';')))).json();
     route = antwort.linie ? antwort : null; routeAb = 0;
-    melden(antwort.fehler || `Route: ca. ${Math.round(antwort.km)} km` + (punkte.length ? ` · ${punkte.length} eigene Wegpunkte` : '') + (antwort.hinweis ? ` · ${antwort.hinweis}` : ''));
+    melden(antwort.fehler || `${ROUTEN[routenArt]}: ca. ${Math.round(antwort.km)} km` + (punkte.length ? ` · ${punkte.length} eigene Wegpunkte` : '') + (antwort.hinweis ? ` · ${antwort.hinweis}` : ''));
   } finally { rechnet = false; }
 }
 
@@ -711,6 +719,7 @@ $('suche').onclick = () => {
 $('einstellungen').onclick = () => {
   const knopf = (text, tun) => { const b = element('button', text, 'haupt'); b.onclick = tun; return b; };
   fenster('Einstellungen',
+    knopf('Route: ' + ROUTEN[routenArt].replace(' Route', ''), () => { routenArtWechseln(); $('einstellungen').onclick(); }),
     knopf('Ankunftszeit: ' + (real ? 'REAL' : 'SIM'), () => { $('modus').onclick(); $('einstellungen').onclick(); }),
     knopf('Karte: ' + (fahrtrichtung ? 'Fahrtrichtung oben' : 'Norden oben'), () => { $('nord').onclick(); $('einstellungen').onclick(); }),
     knopf(`Spritpreis: ${spritpreis().toLocaleString('de-DE')} €/l`, () => {

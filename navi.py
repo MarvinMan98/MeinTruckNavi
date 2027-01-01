@@ -257,7 +257,7 @@ def halt_ort(halt):
     return haltorte.ort(halt, [o for o in KARTE.orte if o["art"] == "city"])
 
 
-def route_berechnen(punkte):
+def route_berechnen(punkte, art="beste"):
     """punkte = eigene Wegpunkte "x,z;x,z". Am Ende folgt das Auftragsziel."""
     d = spieldaten()
     if not d["verbunden"]:
@@ -279,7 +279,7 @@ def route_berechnen(punkte):
     hinweis = "Lage unbekannt: " + ", ".join(unbekannt) if unbekannt else ""
     if not ziele:
         return {"fehler": hinweis or "Kein Ziel: Auftrag annehmen oder auf die Karte tippen"}
-    ergebnis = KARTE.route(d["x"], d["z"], d["kurs"], ziele)
+    ergebnis = KARTE.route(d["x"], d["z"], d["kurs"], ziele, art)
     if ergebnis:                        # Fährabschnitte, damit sie gestrichelt werden
         l = ergebnis["linie"]
         ergebnis["faehre"] = [i for i in range(0, len(l) - 3, 2)
@@ -309,7 +309,7 @@ class Anfrage(BaseHTTPRequestHandler):
             elif teile.path == "/suche":
                 self.json(suchen(frage.get("q", "")))
             elif teile.path == "/route":
-                self.json(route_berechnen(frage.get("punkte", "")))
+                self.json(route_berechnen(frage.get("punkte", ""), frage.get("art", "beste")))
             elif teile.path == "/":
                 seite = (MITGELIEFERT / "anzeige.html").read_bytes()
                 self.senden(seite, "text/html; charset=utf-8")
