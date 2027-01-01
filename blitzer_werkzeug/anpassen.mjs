@@ -11,13 +11,14 @@ if (!stelle.test(text)) throw new Error('Stelle im Parser nicht gefunden');
 const sammeln = `        {
           const r = ri as any;
           const g = globalThis as any;
-          const extra = (g.__extra ??= { bus: [], objekte: new Map(), knoten: new WeakMap() });
+          const extra = (g.__extra ??= { bus: [], objekte: new Map(), szenen: new Map(), knoten: new WeakMap() });
           const art =
             r.version === ItemType.BusStop ? 'bus'
             : r.version === ItemType.Sign ? 'schild'
             : r.version === ItemType.Model ? 'modell'
             : r.version === ItemType.Prefab ? 'bauteil'
             : r.version === ItemType.TrafficRule ? 'regel'
+            : r.version === ItemType.Cutscene ? 'szene'
             : undefined;
           if (art) {
             // Objekte haben keine eigene Position, sie hängen an einem Knoten
@@ -31,6 +32,7 @@ const sammeln = `        {
               const x = knoten.pos[0] / 256;
               const z = knoten.pos[2] / 256;
               if (art === 'bus') extra.bus.push({ x, z, stadt: String(r.cityName) });
+              else if (art === 'szene') extra.szenen.set(String(r.uid), [x, z]);
               else {
                 const name = art + ' ' + String(r.ruleId ?? r.token);
                 let orte = extra.objekte.get(name);

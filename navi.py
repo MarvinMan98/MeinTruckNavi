@@ -264,22 +264,28 @@ def route_berechnen(punkte):
         return {"fehler": "Spiel nicht verbunden"}
     ziele = [tuple(float(w) for w in p.split(",")) for p in punkte.split(";") if p][:10]
     fahrt = d.get("bus")
+    unbekannt = []                       # Haltestellen, deren Lage niemand kennt
     if fahrt:                            # alle noch offenen Haltestellen der Reihe nach
         if fahrt["naechste"] is not None:
             for halt in fahrt["haltestellen"][fahrt["naechste"]:]:
                 ziel = halt_ort(halt)
-                if ziel and ziel not in ziele[-1:]:
+                if not ziel:
+                    unbekannt.append(halt["name"])
+                elif ziel not in ziele[-1:]:
                     ziele.append(ziel)
     elif d["auftrag"]:                   # eigene Punkte liegen vor dem Auftragsziel
         ziel = KARTE.ziel_vom_auftrag(d["stadt_id"], d["firma"])
         ziele += [ziel] if ziel else []
+    hinweis = "Lage unbekannt: " + ", ".join(unbekannt) if unbekannt else ""
     if not ziele:
-        return {"fehler": "Kein Ziel: Auftrag annehmen oder auf die Karte tippen"}
+        return {"fehler": hinweis or "Kein Ziel: Auftrag annehmen oder auf die Karte tippen"}
     ergebnis = KARTE.route(d["x"], d["z"], d["kurs"], ziele)
     if ergebnis:                        # Fährabschnitte, damit sie gestrichelt werden
         l = ergebnis["linie"]
         ergebnis["faehre"] = [i for i in range(0, len(l) - 3, 2)
                               if KARTE.faehrennetz.auf_faehre(*l[i:i + 4], 30)]
+        if hinweis:
+            ergebnis["hinweis"] = hinweis
     return ergebnis or {"fehler": "Keine Route gefunden"}
 
 
