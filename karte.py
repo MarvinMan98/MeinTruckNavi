@@ -30,6 +30,10 @@ DATEIEN = ["roadnetwork/graph.bin", "roadnetwork/geometry.bin", "map-data/search
 R = 300000.0                       # Umrechnung Kartendaten <-> Spielkoordinaten
 ZELLE = 2000                       # Rastergröße für die schnelle Umkreissuche
 
+# Routenarten: Aufschlag auf die Länge je Straßenrang (0 = Landstraße ... 3 = Autobahn).
+# "kurz" zählt nur die Meter, "schnell" meidet alles außer der Autobahn deutlich.
+ARTEN = {"beste": (1.35, 1.2, 1.2, 1.0), "schnell": (1.9, 1.4, 1.4, 1.0), "kurz": (1.0, 1.0, 1.0, 1.0)}
+
 
 def pruefsumme(datei):
     summe = hashlib.sha256()
@@ -267,8 +271,14 @@ class Karte:
         nah.sort()
         return {nr: d * 5 for d, nr in nah[:30] if d < nah[0][0] + 250}
 
-    def suche(self, starts, zx, zz):
+    def suche(self, starts, zx, zz, art="beste"):
         """A*-Suche über Straßenstücke. Liefert die Liste der Kanten oder None."""
+        aufschlag = ARTEN.get(art, ARTEN["beste"])
+
+        def preis(e):
+            laenge = max(1.0, self.gewicht[e])
+            return laenge if self.faehre[e] else laenge * aufschlag[min(self.rang[e], 3)]
+
         enden = self.ziel_knoten(zx, zz)
         if not enden or not starts:
             return None
@@ -279,7 +289,7 @@ class Karte:
 
         kosten, vorher, offen, fertig = {}, {}, [], set()
         for c, e, _ in starts:
-            kosten[e] = c + self.gewicht[e]
+            kosten[e] = c + preis(e)
             vorher[e] = None
             heapq.heappush(offen, (kosten[e] + rest(e), e))
         beste, beste_kosten = None, float("inf")
@@ -300,7 +310,7 @@ class Karte:
                     winkel = abs(self.hin[e] - self.hout[f]) % (2 * math.pi)
                     if min(winkel, 2 * math.pi - winkel) > 2.35:
                         continue          # Wenden auf der Stelle geht mit dem LKW nicht
-                neu = kosten[e] + max(1.0, self.gewicht[f])
+                neu = kosten[e] + preis(f)
                 if neu < kosten.get(f, float("inf")):
                     kosten[f] = neu
                     vorher[f] = e
@@ -313,7 +323,7 @@ class Karte:
             beste = vorher[beste]
         return weg[::-1]
 
-    def route(self, x, z, kurs, ziele):
+    def route(self, x, z, kurs, ziele, art="beste"):
         """Route vom Truck über alle Ziele [(x, z), ...] in der angegebenen Reihenfolge."""
         starts = self.start_kanten(x, z, kurs)
         if not starts:                    # z. B. auf einem Firmenhof
@@ -323,7 +333,7 @@ class Karte:
         linie, meter = [], 0.0
         hinweise, kreisel = [], False
         for nummer, (zx, zz) in enumerate(ziele):
-            weg = self.suche(starts, zx, zz)
+            weg = self.suche(starts, zx, zz, art)
             if weg is None:
                 return None
             for i, e in enumerate(weg):
@@ -331,10 +341,10 @@ class Karte:
                 if nummer == 0 and i == 0:          # nur ab der Truck-Position
                     pkt = pkt[next(p for c, k, p in starts if k == e) - self.ab[e]:]
                     pkt.insert(0, (x, z))
-                art = self.manoever[e]
-                if art in (1, 2, 3, 5, 6, 7) and not (art == 3 and kreisel) and (i or nummer):
-                    hinweise.append([2 * len(linie), art, self.ausfahrt[e] if art == 3 else 0])
-                kreisel = art == 3
+                zug = self.manoever[e]
+                if zug in (1, 2, 3, 5, 6, 7) and not (zug == 3 and kreisel) and (i or nummer):
+                    hinweise.append([2 * len(linie), zug, self.ausfahrt[e] if zug == 3 else 0])
+                kreisel = zug == 3
                 linie.extend(pkt)
             ende = weg[-1]
             starts = [(0, f, self.ab[f]) for f in self.aus.get(self.v[ende], ())
