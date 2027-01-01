@@ -49,8 +49,8 @@ for (const teil of karte.prefabs) {
 }
 
 // Bushaltestellen: freie Haltestellen und Busbahnhöfe in Bauteilen
-const extra = (globalThis as any).__extra ?? { bus: [], objekte: new Map() };
-const halte: { x: number; z: number; stadt: string; art: string }[] = extra.bus.map(
+const extra = (globalThis as any).__extra ?? { bus: [], objekte: new Map(), szenen: new Map() };
+const halte: { x: number; z: number; stadt: string; art: string; id?: string }[] = extra.bus.map(
   (b: { x: number; z: number; stadt: string }) => ({
     x: Math.round(b.x), z: Math.round(b.z), stadt: b.stadt, art: 'halt',
   }),
@@ -62,6 +62,39 @@ for (const teil of karte.prefabs) {
     const [x, y] = toMapPosition([punkt.x, punkt.y], teil, beschreibung!, knoten);
     halte.push({ x: Math.round(x), z: Math.round(y), stadt: '', art: 'bahnhof' });
   }
+}
+
+// Aussichtspunkte und Sehenswürdigkeiten sind ebenfalls Busziele. Das Fotoalbum
+// ordnet ihrer Kennung die Objekte auf der Karte zu.
+const punkte: string[] = [];
+const archive: ScsArchive[] = [];
+let eintraege: CombinedEntries | undefined;
+try {
+  archive.push(...dateien
+    .filter(n => /^(base|base_map|base_share|core|def|locale|version|dlc.*)\.scs$/.test(path.basename(n)))
+    .map(n => new ScsArchive(n, path.basename(n))));
+  eintraege = new CombinedEntries(archive);
+  for (const name of eintraege.directories.get('def/photo_album')?.files ?? []) {
+    if (!/^(viewpoints|landmarks).*\.su?ii?$/.test(name)) continue;
+    const inhalt = eintraege.files.get(`def/photo_album/${name}`)?.read().toString('utf8') ?? '';
+    for (const [, einheit, rumpf] of inhalt.matchAll(/^\s*\w+\s*:\s*(album\.(?:viewpoints|landmarks)\.\w+)\s*\{([^}]*)\}/gm)) {
+      const [, typ, id] = einheit!.split('.');
+      for (const [, uid] of rumpf!.matchAll(/objects_uid\s*\[\d*\]\s*:\s*(\w+)/g)) {
+        const stelle = extra.szenen.get(String(BigInt(uid!)));
+        if (!stelle) continue;
+        const [x, z] = stelle;
+        // Gehalten wird an der Haltestelle beim Aussichtspunkt, falls es eine gibt
+        const abstand = (h: { x: number; z: number }) => Math.hypot(h.x - x, h.z - z);
+        const nah = halte.filter(h => h.art === 'halt' && !h.id).sort((a, b) => abstand(a) - abstand(b))[0];
+        const ziel = nah && abstand(nah) < 200 ? nah : { x, z };
+        halte.push({ x: Math.round(ziel.x), z: Math.round(ziel.z), stadt: '', art: 'punkt', id: id! });
+        punkte.push(`${typ} ${id}: ${Math.round(ziel.x)} ${Math.round(ziel.z)} | ${ziel === nah ? `Haltestelle ${Math.round(abstand(nah))} entfernt` : 'keine Haltestelle daneben'}`);
+        break;
+      }
+    }
+  }
+} catch (fehler) {
+  punkte.push(`Fehler bei der Suche: ${fehler}`);
 }
 
 // Nur wirkliche Blitzergeräte, erkannt am Modell. Nicht dazu gehören Warnschilder,
@@ -78,10 +111,7 @@ const istEchterBlitzer = (rumpf: string) => {
 const objekte: Map<string, number[]> = extra.objekte;
 const funde: string[] = [];
 try {
-  const archive = dateien
-    .filter(n => /^(base|base_map|base_share|core|def|locale|version|dlc.*)\.scs$/.test(path.basename(n)))
-    .map(n => new ScsArchive(n, path.basename(n)));
-  const eintraege = new CombinedEntries(archive);
+  if (!eintraege) throw new Error('Spieldateien nicht lesbar');
   const ordner = ['def/world', 'def'];
   for (const o of ordner) {
     for (const name of eintraege.directories.get(o)?.files ?? []) {
@@ -128,6 +158,7 @@ fs.writeFileSync(
     '== Funde in den Definitionsdateien', ...funde.slice(0, 400),
     '== Verkehrsregeln auf der Karte',
     ...[...objekte].filter(([n]) => n.startsWith('regel ')).map(([n, o]) => `${n}: ${o.length / 2}`).sort(),
+    '== Aussichtspunkte und Sehenswürdigkeiten', ...punkte,
     '== Haltestellen', `frei: ${extra.bus.length}`, `gesamt: ${halte.length}`,
   ].join('\n'),
 );

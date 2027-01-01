@@ -364,7 +364,7 @@ async function routePruefen(d) {
     melden('Route wird berechnet …');
     const antwort = await (await fetch('/route?punkte=' + encodeURIComponent(punkte.join(';')))).json();
     route = antwort.linie ? antwort : null; routeAb = 0;
-    melden(antwort.fehler || `Route: ca. ${Math.round(antwort.km)} km` + (punkte.length ? ` · ${punkte.length} eigene Wegpunkte` : ''));
+    melden(antwort.fehler || `Route: ca. ${Math.round(antwort.km)} km` + (punkte.length ? ` · ${punkte.length} eigene Wegpunkte` : '') + (antwort.hinweis ? ` · ${antwort.hinweis}` : ''));
   } finally { rechnet = false; }
 }
 

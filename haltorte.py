@@ -39,6 +39,10 @@ def stadt_finden(halt, staedte):
 def ort(halt, staedte):
     if halt["id"] in gelernt:
         return tuple(gelernt[halt["id"]])
+    if halt.get("typ") != "city":            # Aussichtspunkte u. ä. haben eine eigene Kennung
+        for h in aus_spiel:
+            if h.get("id") == halt["id"]:
+                return (h["x"], h["z"])
     stadt = stadt_finden(halt, staedte)
     if not stadt:
         return None

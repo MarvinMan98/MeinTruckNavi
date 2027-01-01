@@ -51,7 +51,7 @@ def auftrag(liste):
     reihe = [etappen[i] for i in sorted(etappen)]
 
     def halt(e, seite, zeit, gaeste):
-        return {"name": e.get(seite + ".name", "?"), "id": e.get(seite + ".id", ""),
+        return {"name": e.get(seite + ".name", "?"), "id": e.get(seite + ".id", ""), "typ": e.get(seite + ".type", ""),
                 "plan": zahl(e.get(f"{seite}.{zeit}.planned")),
                 "erledigt": bool(zahl(e.get(f"{seite}.{zeit}.actual"))),
                 "gaeste": zahl(e.get(f"{seite}.{gaeste}.planned"))}
