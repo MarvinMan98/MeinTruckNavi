@@ -46,7 +46,15 @@
   .treffer { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 12px 0; background: none; border-bottom: 1px solid rgba(255,255,255,.08); }
   #meldung { position: fixed; left: 92px; right: 92px; bottom: 236px; text-align: center; pointer-events: none; font-size: 13px; }
   #meldung span { background: rgba(20, 27, 38, .86); padding: 6px 12px; border-radius: 99px; }
-  #warnung { display: none; position: fixed; left: 10px; top: 88px; padding: 10px 16px; border-radius: 16px; background: #e53935; font-weight: 700; }
+  #warnung { display: none; position: fixed; left: 10px; top: 88px; padding: 8px 14px 8px 8px; border-radius: 99px; background: #e53935; font-weight: 700; align-items: center; gap: 10px; }
+  #warnlimit { width: 46px; height: 46px; border-radius: 50%; border: 5px solid #e53935; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; box-shadow: 0 0 0 2px #fff; }
+  #warnweite { font-size: 24px; font-weight: 800; line-height: 1.1; }
+  #warnung.bremsen { animation: blinken .6s steps(2, start) infinite; }
+  @keyframes blinken { to { background: #7f0000; } }
+  #zoomen { display: none; position: fixed; left: 12px; top: 168px; flex-direction: column; gap: 9px; }
+  #zoomen button { width: 48px; height: 48px; font-size: 28px; line-height: 1; }
+  @media (min-height: 600px) { #zoomen { display: flex; } }
+  #zentrieren.frei { background: #2563eb; color: #fff; }
   #dialog { display: none; position: fixed; inset: 0; background: rgba(5, 10, 18, .6); align-items: center; justify-content: center; padding: 16px; z-index: 5; }
   #blatt { width: 100%; max-width: 420px; max-height: 100%; overflow: auto; padding: 22px; background: #172132; }
   #blatt h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: #2dd4ff; }
@@ -70,7 +78,8 @@
   <button class="rund" id="buch" title="Auftrag und Abrechnung"><svg class="sym" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 17h3"/></svg></button>
   <button class="rund" id="loeschen" title="Eigene Ziele löschen"><svg class="sym" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
 </div>
-<div id="warnung">⚠ Blitzer voraus</div>
+<div id="warnung"><div id="warnlimit"></div><div><div>Blitzer in</div><div id="warnweite"></div></div></div>
+<div id="zoomen"><button class="rund" id="naeher" title="Näher heran">+</button><button class="rund" id="weiter" title="Weiter weg">−</button></div>
 <div id="meldung"><span></span></div>
 <div id="gangfeld" class="rund anzeige"><div class="klein">GANG</div><div id="gang">–</div></div>
 <div id="tacho" class="rund anzeige"><div id="tempo">–</div><div class="klein">km/h</div></div>
@@ -100,6 +109,7 @@ let daten = null, datenZeit = 0;                 // letzter Stand vom PC
 let truck = null;                                // geglättete Position für die Anzeige
 let welt = null, mitte = null, radiusGeladen = 0, laedt = false;
 let zoom = 0.2, fahrtrichtung = true;            // zoom = Bildpunkte pro Spielmeter
+let beruehrt = 0;                                // wann zuletzt ein Finger die Karte bewegt hat
 let frei = null;                                 // verschobene Ansicht {x, z, w}; null = folgt dem Truck
 let punkte = [], route = null, routeAb = 0, routenSchluessel = '', letzteRoute = 0, rechnet = false;
 
@@ -128,6 +138,9 @@ async function holen() {
       anzeigen(d);
       auftragPruefen(d.buch);
       blitzerWarnung(d);
+      // verschobene Karte springt während der Fahrt von selbst zurück
+      if (frei && !finger.size && d.tempo > 5 && performance.now() - beruehrt > 15000) frei = null;
+      $('zentrieren').classList.toggle('frei', !!frei);
       punkte = punkte.filter(p => {              // erreichte Wegpunkte entfernen
         const [x, z] = p.split(',').map(Number);
         return Math.hypot(d.x - x, d.z - z) > 120;
@@ -178,6 +191,8 @@ function uhrZeigen(d) {
 const merken = (name, wert) => { try { localStorage.setItem(name, wert); } catch (e) {} };
 const gemerkt = name => { try { return localStorage.getItem(name); } catch (e) { return null; } };
 let real = gemerkt('modus') === 'real';
+zoom = Number(gemerkt('zoom')) || zoom;
+fahrtrichtung = gemerkt('richtung') !== 'nord';
 const uhr = min => String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(min % 60)).padStart(2, '0');
 const dauer = min => min >= 60 ? Math.floor(min / 60) + ' h ' + Math.round(min % 60) + ' min' : Math.round(min) + ' min';
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -574,15 +589,22 @@ function blitzerZeichnen() {
   }
 }
 
-// Warnung, wenn ein gemerkter Blitzer voraus liegt
+// Warnung vor dem nächsten Blitzer voraus, mit Entfernung und aktuellem Tempolimit
 function blitzerWarnung(d) {
   const w = d.kurs * 2 * Math.PI, vx = -Math.sin(w), vz = -Math.cos(w);
-  const nah = (d.blitzer || []).some(([x, z]) => {
+  let nah = Infinity;
+  for (const [x, z] of d.blitzer || []) {
     const dx = x - d.x, dz = z - d.z, abstand = Math.hypot(dx, dz);
-    return abstand < 500 && (dx * vx + dz * vz) > abstand * 0.8;
-  });
-  if (nah && $('warnung').style.display !== 'block') sprich('Blitzer voraus');
-  $('warnung').style.display = nah ? 'block' : 'none';
+    if (abstand < 300 && (dx * vx + dz * vz) > abstand * 0.8) nah = Math.min(nah, abstand);
+  }
+  const feld = $('warnung'), da = nah < Infinity, limit = Math.round(d.limit);
+  if (da && feld.style.display !== 'flex') sprich('Blitzer voraus' + (limit ? `, Tempo ${limit}` : ''));
+  feld.style.display = da ? 'flex' : 'none';
+  if (!da) return;
+  $('warnweite').textContent = weite(nah * 19);   // gleicher Maßstab wie bei den Abbiegehinweisen
+  $('warnlimit').textContent = limit;
+  $('warnlimit').style.display = limit ? '' : 'none';
+  feld.className = limit && d.tempo > limit + 3 ? 'bremsen' : '';
 }
 
 // ---------- Bedienung mit den Fingern (Maus geht auch) ----------
@@ -613,11 +635,21 @@ leinwand.addEventListener('pointermove', e => {
   if (!finger.has(e.pointerId) || !truck) return;
   const alt = mitteUndAbstand(), vorherige = finger.get(e.pointerId), neueLage = lage(e);
   weg += Math.hypot(neueLage[0] - vorherige[0], neueLage[1] - vorherige[1]);
-  if (!frei && !mehrere && weg < 8) { finger.set(e.pointerId, neueLage); return; }   // nur gewackelt
+  beruehrt = performance.now();
+  if (!frei) {
+    const vorher_ = mitteUndAbstand();
+    finger.set(e.pointerId, neueLage);
+    if (finger.size > 1) {                        // zwei Finger: zoomen, die Karte folgt weiter
+      if (vorher_.d > 0) zoomen(mitteUndAbstand().d / vorher_.d);
+      return;
+    }
+    if (mehrere || weg < 30) return;              // erst deutliches Ziehen löst die Karte
+    finger.set(e.pointerId, vorherige);
+  }
   const punkt = ort(alt.x, alt.y);
   finger.set(e.pointerId, neueLage);
   const neu = mitteUndAbstand();
-  if (finger.size > 1 && alt.d > 0) zoom = Math.max(0.0015, Math.min(1.2, zoom * neu.d / alt.d));
+  if (finger.size > 1 && alt.d > 0) zoomen(neu.d / alt.d);
   let w = kamera().w;
   if (finger.size > 1) w += Math.atan2(Math.sin(neu.w - alt.w), Math.cos(neu.w - alt.w));   // Drehung
   verschieben(punkt, neu.x, neu.y, w);
@@ -631,9 +663,13 @@ leinwand.addEventListener('pointerup', e => {     // kurzes Tippen setzt einen W
 });
 leinwand.addEventListener('pointercancel', e => finger.delete(e.pointerId));
 
-leinwand.addEventListener('wheel', e => {       // Mausrad am PC
-  zoom = Math.max(0.0015, Math.min(1.2, zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
-}, { passive: true });
+function zoomen(faktor) {
+  zoom = Math.max(0.0015, Math.min(1.2, zoom * faktor));
+  merken('zoom', zoom);
+}
+leinwand.addEventListener('wheel', e => zoomen(e.deltaY < 0 ? 1.25 : 0.8), { passive: true });   // Mausrad am PC
+$('naeher').onclick = () => zoomen(1.4);
+$('weiter').onclick = () => zoomen(1 / 1.4);
 
 function tonZeigen() { $('ton').innerHTML = '<svg class="sym" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/>' + (ton ? '<path d="M16 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>' : '<path d="M16 9l6 6M22 9l-6 6"/>') + '</svg>'; }
 $('ton').onclick = () => {                        // Browser erlauben Sprache erst nach einem Antippen
@@ -684,7 +720,7 @@ $('einstellungen').onclick = () => {
     }));
 };
 $('zentrieren').onclick = () => { frei = null; };
-$('nord').onclick = () => { fahrtrichtung = !fahrtrichtung; frei = null; };
+$('nord').onclick = () => { fahrtrichtung = !fahrtrichtung; frei = null; merken('richtung', fahrtrichtung ? 'fahrt' : 'nord'); };
 $('loeschen').onclick = () => { punkte = []; };
 melden('');
 holen();
