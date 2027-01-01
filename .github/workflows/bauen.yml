@@ -100,4 +100,6 @@ jobs:
             NAME="$NAME (Bau $GITHUB_RUN_NUMBER)"
           fi
           gh release create "v$GITHUB_RUN_NUMBER" dist/MeinTruckNavi.exe dist/MeinTruckNavi-Dev.exe MeinTruckNavi-PC.zip MeinTruckNavi.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$NAME" --notes "Für Spieler: MeinTruckNavi-PC.zip (PC) und MeinTruckNavi.apk (Handy). MeinTruckNavi-Dev.exe ist die Entwickler-Variante."
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$NAME" --notes "Für Spieler: MeinTruckNavi-PC.zip (PC) und MeinTruckNavi.apk (Handy). MeinTruckNavi-Dev.exe ist die Entwickler-Variante.
+
+          app-stand: $(tr -d '[:space:]' < android/stand.txt)"
