@@ -16,9 +16,11 @@
   .rund { border-radius: 50%; background: rgba(20, 27, 38, .92); border: 2px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
   #uhr { position: fixed; top: 10px; right: 10px; padding: 7px 12px; text-align: center; font-weight: 800; border-radius: 14px; }
   #uhr-echt { color: #7dd3fc; } #uhr-spiel { color: #fbbf24; }
-  #abbiegen { display: none; position: fixed; top: 10px; left: 10px; right: 110px; padding: 8px 12px; align-items: center; gap: 12px;
+  #abbiegen { display: none; position: fixed; top: 10px; left: 10px; right: 110px; max-width: 460px; padding: 8px 12px; align-items: center; gap: 12px;
               background: #0b6b47; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
   #manoever { text-align: center; min-width: 62px; }
+  #pfeil { position: relative; }
+  .ausfahrt { position: absolute; right: -4px; bottom: -2px; background: #fff; color: #0b6b47; border-radius: 99px; padding: 0 6px; font-size: 14px; font-weight: 800; }
   #pfeil svg { display: block; margin: auto; }
   #abstand { font-size: 18px; font-weight: 800; white-space: nowrap; }
   #abbiegetext { font-size: 16px; font-weight: 700; line-height: 1.2; }
@@ -265,13 +267,15 @@ function pfeilBild(art, groesse, farbe) {
 }
 // Spurpfeile als Schema: welche Seite gemeint ist (echte Spurzahlen liefert die Karte nicht)
 let spurenArt = 0;
-function spurenZeigen(art) {
-  if (art === spurenArt) return;
-  spurenArt = art;
-  const rechts = art === 2 || art === 5 || art === 7, links = art === 1 || art === 6;
-  const spuren = !rechts && !links ? [] : links ? [art, 'geradeaus', 'geradeaus'] : ['geradeaus', 'geradeaus', art];
+function spurenZeigen(art, ausfahrt, richtungen, eigene) {
+  const schluessel = JSON.stringify([art, ausfahrt, richtungen, eigene]);
+  if (schluessel === spurenArt) return;
+  spurenArt = schluessel;
   $('pfeil').replaceChildren(pfeilBild(art, 46, '#fff'));
-  $('spuren').replaceChildren(...spuren.map(s => pfeilBild(s, 24, s === art ? '#fff' : 'rgba(255,255,255,.35)')));
+  if (art === 3 && ausfahrt) $('pfeil').append(element('span', ausfahrt + '.', 'ausfahrt'));
+  // nur die Richtungen, die es an dieser Stelle wirklich gibt
+  const bild = (r, i) => pfeilBild(r || 'geradeaus', 24, i === eigene ? '#fff' : 'rgba(255,255,255,.35)');
+  $('spuren').replaceChildren(...(richtungen && richtungen.length > 1 ? richtungen.map(bild) : []));
 }
 
 // Großer Pfeil mit Schatten auf der Fahrbahn an der nächsten Abzweigung
@@ -327,9 +331,9 @@ function hinweisZeigen(d, weg) {
   let strecke = Math.hypot(l[weg.index + 2] - d.x, l[weg.index + 3] - d.z);   // Spielwelt-Einheiten
   for (let i = weg.index + 2; i < h[0]; i += 2) strecke += Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]);
   const text = ARTEN[h[1]];
-  const satz = h[1] === 3 && h[2] > 0 && h[2] <= 6 ? `im Kreisverkehr die ${h[2]}. Ausfahrt nehmen` : text;
+  const satz = h[1] === 3 && h[2] > 0 && h[2] <= 9 ? `im Kreisverkehr die ${h[2]}. Ausfahrt nehmen` : text;
   const meter = strecke * 19;                      // auf den Maßstab der Spielkarte gerechnet
-  spurenZeigen(h[1]);
+  spurenZeigen(h[1], h[2], h[3], h[4]);
   $('abstand').textContent = weite(meter);
   $('abbiegetext').textContent = satz[0].toUpperCase() + satz.slice(1);
   feld.style.display = 'flex';
@@ -651,7 +655,9 @@ async function karteLaden() {
   try {
     const u = await (await fetch(`/strassen?x=${d.x}&z=${d.z}&r=${radius}`)).json();
     const pfad = (p, l) => { p.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) p.lineTo(l[i], l[i + 1]); };
-    const strassen = new Path2D(), hoefe = new Path2D();
+    const strassen = new Path2D(), hoefe = new Path2D(), flaechen = new Path2D(), gebaeude = new Path2D(), kaesten = new Path2D();
+    for (const [liste, p] of [[u.flaechen, flaechen], [u.gebaeude, gebaeude], [u.kaesten, kaesten]])
+      for (const l of liste || []) { pfad(p, l); p.closePath(); }
     for (const l of u.strassen) pfad(strassen, l);
     for (const l of u.hoefe) { pfad(hoefe, l); hoefe.closePath(); }
     const land = new Path2D(), grenzen = new Path2D(), faehren = new Path2D(), tunnel = new Path2D();
@@ -659,7 +665,7 @@ async function karteLaden() {
     for (const l of u.land) pfad(land, l);
     for (const l of u.grenzen) pfad(grenzen, l);
     for (const l of u.faehren) pfad(faehren, l);
-    welt = { grenznamen: u.grenznamen || [], haefen: u.haefen || [], land, grenzen, faehren, tunnel, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
+    welt = { grenznamen: u.grenznamen || [], haefen: u.haefen || [], land, grenzen, faehren, tunnel, strassen, hoefe, flaechen, gebaeude, kaesten, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
     mitte = [d.x, d.z]; radiusGeladen = radius;
   } finally { laedt = false; }
 }
@@ -754,7 +760,9 @@ function zeichnen(jetzt) {
   // von unten nach oben: Land, Grenzen, Höfe, Straßen, Fähren und Tunnel
   stift.fillStyle = '#262d38'; stift.fill(welt.land);
   stift.strokeStyle = '#b08fc7'; stift.lineWidth = 1 / zoom; stift.stroke(welt.grenzen);
-  stift.fillStyle = '#35465c'; stift.fill(welt.hoefe);
+  stift.fillStyle = '#35465c'; stift.fill(welt.flaechen); stift.fill(welt.hoefe); stift.fill(welt.kaesten);
+  stift.strokeStyle = '#4a5f7a'; stift.lineWidth = 2 / zoom; stift.stroke(welt.kaesten);
+  stift.fillStyle = '#242c39'; stift.fill(welt.gebaeude);
   stift.strokeStyle = '#9dadc4';
   stift.lineWidth = Math.max(0.8, Math.min(3.5, zoom * 90)) / zoom; stift.stroke(welt.strassen);
   // über den Straßen, damit die Linien nirgends abreißen

@@ -211,6 +211,88 @@ class Karte:
                 self.hoefe.setdefault(zelle(ring[0], ring[1]), []).append(ring)
 
     # ---------- Anzeige ----------
+    def luecken(self, x, z, radius, strassen):
+        """Stücke aus dem Straßennetz, die in den Straßenkacheln fehlen (Kreuzungen, Zufahrten)."""
+        raster = {}
+        for l in strassen:
+            for i in range(0, len(l) - 3, 2):
+                ax, az, bx, bz = l[i:i + 4]
+                for cx in range(int((min(ax, bx) - 8) // 100), int((max(ax, bx) + 8) // 100) + 1):
+                    for cz in range(int((min(az, bz) - 8) // 100), int((max(az, bz) + 8) // 100) + 1):
+                        raster.setdefault((cx, cz), []).append((ax, az, bx - ax, bz - az))
+
+        def gezeichnet(px, pz):
+            for ax, az, dx, dz in raster.get((int(px // 100), int(pz // 100)), ()):
+                t = max(0, min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz or 1)))
+                if (px - ax - t * dx) ** 2 + (pz - az - t * dz) ** 2 <= 36:
+                    return True
+            return False
+
+        x0, z0 = zelle(x - radius, z - radius)
+        x1, z1 = zelle(x + radius, z + radius)
+        kanten = {e for cx in range(x0, x1 + 1) for cz in range(z0, z1 + 1)
+                  for e in self.kanten_raster.get((cx, cz), ())}
+        aus = []
+        for e in kanten:
+            pkt = self.punkte(e)
+            if abs(pkt[0][0] - x) > radius or abs(pkt[0][1] - z) > radius:
+                continue
+            proben = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(pkt, pkt[1:])]
+            if not all(gezeichnet(*p) for p in proben[::2] + proben[-1:] + [pkt[0], pkt[-1]]):
+                aus.append([round(w) for p in pkt for w in p])
+        return aus + self.fugen(strassen + aus)
+
+    def fugen(self, linien, weite=14):
+        """Kurze Verbindungen für Enden, die knapp neben einer anderen Straße aufhören."""
+        raster = {}
+        for nr, l in enumerate(linien):
+            for i in range(0, len(l) - 3, 2):
+                ax, az, bx, bz = l[i:i + 4]
+                for cx in range(int((min(ax, bx) - weite) // 100), int((max(ax, bx) + weite) // 100) + 1):
+                    for cz in range(int((min(az, bz) - weite) // 100), int((max(az, bz) + weite) // 100) + 1):
+                        raster.setdefault((cx, cz), []).append((nr, ax, az, bx - ax, bz - az))
+        aus = []
+        for nr, l in enumerate(linien):
+            for x, z in ((l[0], l[1]), (l[-2], l[-1])):
+                beste = None
+                for andere, ax, az, dx, dz in raster.get((x // 100, z // 100), ()):
+                    if andere == nr:
+                        continue
+                    u = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz or 1)))
+                    d = math.hypot(x - ax - u * dx, z - az - u * dz)
+                    if d <= weite and (beste is None or d < beste[0]):
+                        beste = (d, round(ax + u * dx), round(az + u * dz))
+                if beste and beste[0] > 1.5:      # näher dran sieht man keine Lücke
+                    aus.append([x, z, beste[1], beste[2]])
+        return aus
+
+    def rastflaechen(self, orte, flaechen):
+        """Ein Kasten um Parkplätze und Tankstellen, für die die Spielkarte keine Fläche hat."""
+        def innen(x, z, r):
+            drin, n = False, len(r) // 2
+            for i in range(n):
+                ax, az, bx, bz = r[2 * i], r[2 * i + 1], r[2 * ((i + 1) % n)], r[2 * ((i + 1) % n) + 1]
+                if (az > z) != (bz > z) and x < ax + (z - az) / (bz - az) * (bx - ax):
+                    drin = not drin
+            return drin
+
+        gruppen = []
+        for art, _, x, z in orte:
+            if art not in ("gas", "parking"):
+                continue
+            nah = [g for g in gruppen if any(math.hypot(x - a, z - b) < 60 for a, b in g)]
+            for g in nah:
+                gruppen.remove(g)
+            gruppen.append([(x, z)] + [p for g in nah for p in g])
+        kaesten = []
+        for g in gruppen:
+            if any(innen(a, b, r) for a, b in g for r in flaechen):
+                continue
+            xs, zs = [a for a, _ in g], [b for _, b in g]
+            x0, x1, z0, z1 = min(xs) - 22, max(xs) + 22, min(zs) - 22, max(zs) + 22
+            kaesten.append([x0, z0, x1, z0, x1, z1, x0, z1])
+        return kaesten
+
     def land_bei(self, x, z):
         """Das Land an einer Stelle: das des nächstgelegenen bekannten Ortes."""
         if not hasattr(self, "laenderpunkte"):
@@ -379,7 +461,13 @@ class Karte:
                       if abs(s[0] - x) < radius and abs(s[1] - z) < radius] if radius <= 120000 else []
         hintergrund = self.hintergrund.umgebung(x, z, radius)
         hintergrund["grenzen"] = [l for l in hintergrund["grenzen"] if self.echte_grenze(l)]
-        ergebnis = {"strassen": strassen, "staedte": staedte, "grenznamen": grenznamen,
+        kaesten = []
+        if nah:
+            strassen = strassen + self.luecken(x, z, radius, strassen)
+            kaesten = self.rastflaechen(orte, hintergrund["flaechen"])
+        else:
+            hintergrund["flaechen"] = hintergrund["gebaeude"] = []
+        ergebnis = {"kaesten": kaesten, "strassen": strassen, "staedte": staedte, "grenznamen": grenznamen,
                     "hoefe": hoefe, "orte": orte, "faehren": self.faehren, "schilder": schilder,
                     "haefen": self.haefen, "tunnel": self.tunnel, **hintergrund}
         if not nah:                      # weit weg: weniger Punkte, läuft flüssiger
@@ -390,13 +478,66 @@ class Karte:
 
     def ziel_vom_auftrag(self, stadt_id, firma):
         """Sucht die Zielfirma, sonst die Stadtmitte."""
-        for art in ("company", "city"):
-            for o in self.orte:
-                if o["art"] == art and o["stadt"] == stadt_id and (art == "city" or o["name"] == firma):
-                    return o["x"], o["z"]
-        return None
+        stadt = next((o for o in self.orte if o["art"] == "city" and o["stadt"] == stadt_id), None)
+        firmen = [o for o in self.orte if o["art"] == "company" and o["name"] == firma]
+        if stadt:
+            # die Zuordnung Firma -> Stadt stimmt nicht immer, deshalb zählt der Abstand
+            nah = lambda o: math.hypot(o["x"] - stadt["x"], o["z"] - stadt["z"])
+            eigene = [o for o in firmen if o["stadt"] == stadt_id]
+            firmen = eigene or [o for o in firmen if nah(o) < 5000]
+            beste = min(firmen, key=nah, default=stadt)
+            return beste["x"], beste["z"]
+        firmen = [o for o in firmen if o["stadt"] == stadt_id]
+        return (firmen[0]["x"], firmen[0]["z"]) if firmen else None
 
     # ---------- Routensuche ----------
+    def verlaesst_kreisel(self, e):
+        return self.manoever[e] != 3 or not any(self.manoever[f] == 3 and self.v[f] != self.u[e]
+                                                for f in self.aus.get(self.v[e], ()))
+
+    def ausfahrt_nummer(self, weg, i):
+        """Die wievielte Ausfahrt nimmt der Weg ab Stück i? 0 = unbekannt."""
+        if self.ausfahrt[weg[i]] > 0:
+            return self.ausfahrt[weg[i]]
+        zahl = 0                          # Kreisel aus mehreren Stücken: Abzweige mitzählen
+        for e in weg[i:]:
+            if self.manoever[e] != 3:
+                break
+            if any(self.ausfahrt[f] < -1 or self.manoever[f] != 3 for f in self.aus.get(self.u[e], ())):
+                zahl += 1
+            if self.ausfahrt[e] < -1:
+                break
+        return zahl
+
+    def moeglichkeiten(self, e, f):
+        """Welche Richtungen es an der Abzweigung wirklich gibt, von links nach rechts:
+        (Liste aus 1 = links, 0 = geradeaus, 2 = rechts, 6/7 = halbrechts/-links; Nummer der eigenen)."""
+        p = self.punkte(e)
+        (ax, az), (bx, bz) = next((q for q in reversed(p[:-1]) if math.dist(q, p[-1]) > 8), p[0]), p[-1]
+        ex, ez = bx - ax, bz - az
+
+        def drehung(g):                   # Grad, positiv = rechts
+            q = self.punkte(g)
+            cx, cz = next((r for r in q[1:] if math.dist(r, q[0]) > 40), q[-1])
+            dx, dz = cx - q[0][0], cz - q[0][1]
+            return math.degrees(math.atan2(ex * dz - ez * dx, ex * dx + ez * dz))
+
+        zweige = sorted((drehung(g), g) for g in self.aus.get(self.v[e], ()) if self.v[g] != self.u[e])
+        liste = []                        # [Art, Winkel, eigener Weg?]
+        for w, g in zweige:
+            if abs(w) > 150:
+                continue
+            art = 1 if w < -30 else 2 if w > 30 else 0
+            if liste and liste[-1][0] == art and (art or w - liste[-1][1] < 5):
+                liste[-1][2] |= g == f    # mehrere Spuren in dieselbe Richtung
+                continue
+            liste.append([art, w, g == f])
+        gerade = [z for z in liste if not z[0]]
+        if len(gerade) > 1:               # Gabelung: links oder rechts halten
+            gerade[0][0], gerade[-1][0] = 6, 7
+        eigene = next((i for i, z in enumerate(liste) if z[2]), -1)
+        return [z[0] for z in liste], eigene
+
     def start_kanten(self, x, z, kurs, weit=False):
         """Straßen in der Nähe, die in Fahrtrichtung verlaufen: (Kosten, Kante, Punktnummer)."""
         vx, vz = -math.sin(kurs * 2 * math.pi), -math.cos(kurs * 2 * math.pi)
@@ -511,7 +652,7 @@ class Karte:
             for nr in self.ziel_knoten(x, z):
                 for e in self.aus.get(nr, ()):
                     starts.append((0, e, self.ab[e]))
-        linie, meter = [], 0.0
+        linie, meter, vorige = [], 0.0, None
         hinweise, kreisel, auf_see = [], False, []
         for nummer, (zx, zz) in enumerate(ziele):
             weg = self.suche(starts, zx, zz, art)
@@ -527,12 +668,18 @@ class Karte:
                     pkt.insert(0, (x, z))
                 zug = self.manoever[e]
                 if zug in (1, 2, 3, 5, 6, 7) and not (zug == 3 and kreisel) and (i or nummer):
-                    hinweise.append([2 * len(linie), zug, self.ausfahrt[e] if zug == 3 else 0])
-                kreisel = zug == 3
+                    davor = weg[i - 1] if i else vorige
+                    richtungen, eigene = self.moeglichkeiten(davor, e) if zug != 3 and davor is not None else ([], -1)
+                    # widerspricht die Kreuzungsform der Ansage, lieber keine Spurpfeile zeigen
+                    if eigene >= 0 and richtungen[eigene] in {1: (2, 7), 6: (2, 7), 2: (1, 6), 7: (1, 6)}.get(zug, ()):
+                        richtungen, eigene = [], -1
+                    hinweise.append([2 * len(linie), zug, self.ausfahrt_nummer(weg, i) if zug == 3 else 0,
+                                     richtungen, eigene])
+                kreisel = zug == 3 and (self.ausfahrt[e] < 0)
                 if self.faehre[e]:                  # Fährabschnitte werden gestrichelt
                     auf_see.extend(2 * j for j in range(max(0, len(linie) - 1), len(linie) + len(pkt) - 1))
                 linie.extend(pkt)
-            ende = weg[-1]
+            ende = vorige = weg[-1]
             starts = [(0, f, self.ab[f]) for f in self.aus.get(self.v[ende], ())
                       if self.v[f] != self.u[ende]] or [(0, f, self.ab[f]) for f in self.aus.get(self.v[ende], ())]
         for (ax, az), (bx, bz) in zip(linie, linie[1:]):
