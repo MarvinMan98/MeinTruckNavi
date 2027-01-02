@@ -92,6 +92,11 @@ def herunterladen():
     paket.unlink()
 
 
+LAENDERNAMEN = {"uk": "United Kingdom", "czech": "Czechia", "bosnia": "Bosnia and Herzegovina",
+                "macedonia": "North Macedonia"}
+SONDERORTE = ("dealer", "service", "recruitment_agency", "viewpoint", "landmark")
+
+
 def zelle(x, z):
     return int(x // ZELLE), int(z // ZELLE)
 
@@ -160,7 +165,8 @@ class Karte:
         self.orte = []
         for o in json.loads((ORDNER / "search.json").read_text(encoding="utf-8")):
             x, z = o["x"] * k, -math.log(math.tan(math.pi / 4 + o["y"] * math.pi / 360)) * R
-            self.orte.append({"art": o["ca"], "name": o["n"], "stadt": o.get("t", ""), "x": x, "z": z})
+            self.orte.append({"art": o["ca"], "name": o["n"], "stadt": o.get("t", ""), "land": o.get("co", ""),
+                              "x": x, "z": z})
 
         self.anzeige = Strassenkacheln(ORDNER / "roads.mp3")
 
@@ -171,6 +177,10 @@ class Karte:
         for o in self.orte:
             if o["art"] == "landmark" and "Bridge" in o["name"]:
                 self.schilder.append(["bruecke", o["name"], round(o["x"]), round(o["z"])])
+
+        self.grenznamen = self.grenzen_beschriften()
+        self.strassenzuege = self.zuege_bauen()
+        self.fern_fertig = {}
 
         # Fährverbindungen (jede Strecke nur einmal)
         paare = {}
@@ -197,6 +207,91 @@ class Karte:
                 self.hoefe.setdefault(zelle(ring[0], ring[1]), []).append(ring)
 
     # ---------- Anzeige ----------
+    def grenzen_beschriften(self):
+        """Stellen entlang der Grenzen mit den Ländern beider Seiten: [x, z, nx, nz, a, b].
+        Das Land einer Seite ist das des nächstgelegenen bekannten Ortes."""
+        # Städte, Firmen, Tankstellen, Parkplätze ...: je dichter, desto sicherer das Land
+        punkte = {}
+        for o in self.orte:
+            if o["land"]:
+                punkte.setdefault((int(o["x"] // 3000), int(o["z"] // 3000)), []).append(o)
+
+        def land(x, z):
+            cx, cz = int(x // 3000), int(z // 3000)
+            for weite in (1, 3, 9):
+                nah = [o for dx in range(-weite, weite + 1) for dz in range(-weite, weite + 1)
+                       for o in punkte.get((cx + dx, cz + dz), ())]
+                if nah:
+                    o = min(nah, key=lambda o: (o["x"] - x) ** 2 + (o["z"] - z) ** 2)
+                    return LAENDERNAMEN.get(o["land"], o["land"].title())
+            return ""
+
+        stellen, raster = [], {}
+        for l in self.hintergrund.alle_grenzen():
+            weg = 1200.0
+            for i in range(0, len(l) - 3, 2):
+                ax, az, bx, bz = l[i:i + 4]
+                lang = math.hypot(bx - ax, bz - az)
+                weg += lang
+                if weg < 2500 or not lang:
+                    continue
+                x, z, nx, nz = (ax + bx) / 2, (az + bz) / 2, -(bz - az) / lang, (bx - ax) / lang
+                a, b = land(x + nx * 700, z + nz * 700), land(x - nx * 700, z - nz * 700)
+                if a == b or not a or not b:
+                    continue
+                cx, cz = int(x // 2000), int(z // 2000)
+                paar = {a, b}
+                if any({s[4], s[5]} == paar and math.hypot(s[0] - x, s[1] - z) < 2000
+                       for dx in (-1, 0, 1) for dz in (-1, 0, 1) for s in raster.get((cx + dx, cz + dz), ())):
+                    continue
+                stelle = [round(x), round(z), round(nx, 3), round(nz, 3), a, b]
+                raster.setdefault((cx, cz), []).append(stelle)
+                stellen.append(stelle)
+                weg = 0.0
+        return stellen
+
+    def zuege_bauen(self):
+        """Fügt die Straßenstücke zu durchgehenden Linien zusammen (ohne Fähren).
+        Für die weit herausgezoomte Karte: so entstehen beim Vereinfachen keine Lücken."""
+        kanten, nachbarn = {}, {}
+        for e in range(len(self.u)):
+            u, v = self.u[e], self.v[e]
+            paar = (min(u, v), max(u, v))
+            if self.faehre[e] or paar in kanten or u == v:
+                continue
+            kanten[paar] = e
+            nachbarn.setdefault(u, []).append(v)
+            nachbarn.setdefault(v, []).append(u)
+        benutzt, zuege = set(), []
+        anfaenge = sorted(nachbarn, key=lambda k: len(nachbarn[k]) == 2)   # Kreuzungen und Enden zuerst
+        for start in anfaenge:
+            for naechster in nachbarn[start]:
+                a, b, linie = start, naechster, []
+                while (min(a, b), max(a, b)) not in benutzt:
+                    benutzt.add((min(a, b), max(a, b)))
+                    e = kanten[min(a, b), max(a, b)]
+                    stueck = self.punkte(e)
+                    if self.u[e] != a:
+                        stueck.reverse()
+                    linie += [round(w) for p in stueck for w in p]
+                    if len(nachbarn[b]) != 2:
+                        break
+                    a, b = b, nachbarn[b][0] if nachbarn[b][0] != a else nachbarn[b][1]
+                if linie:
+                    xs, zs = linie[0::2], linie[1::2]
+                    stichstrasse = len(nachbarn[start]) == 1 or len(nachbarn[b]) == 1
+                    zuege.append((min(xs), min(zs), max(xs), max(zs), stichstrasse, linie))
+        return zuege
+
+    def strassen_fern(self, x, z, radius):
+        fein = int(radius / 700)
+        if fein not in self.fern_fertig:
+            # kurze Stichstraßen sieht man von so weit nicht, alles andere bleibt verbunden
+            self.fern_fertig[fein] = [(*zug[:4], vereinfachen(zug[5], fein)) for zug in self.strassenzuege
+                                      if not (zug[4] and max(zug[2] - zug[0], zug[3] - zug[1]) < fein * 4)]
+        return [l for x0, z0, x1, z1, l in self.fern_fertig[fein]
+                if x1 > x - radius and x0 < x + radius and z1 > z - radius and z0 < z + radius]
+
     def punkte(self, e):
         return [(self.x[p], self.z[p]) for p in range(self.ab[e], self.ab[e] + self.n[e])]
 
@@ -212,19 +307,24 @@ class Karte:
             orte = [[o["art"], o["name"], round(o["x"]), round(o["z"])] for o in self.orte
                     if o["art"] in ("company", "gas", "parking")
                     and abs(o["x"] - x) < radius and abs(o["z"] - z) < radius]
+        if radius <= 45000:               # Händler, Werkstätten usw. sieht man schon weiter weg
+            orte += [[o["art"], o["name"], round(o["x"]), round(o["z"])] for o in self.orte
+                     if o["art"] in SONDERORTE
+                     and abs(o["x"] - x) < radius and abs(o["z"] - z) < radius]
         schilder = [s for s in self.schilder
                     if abs(s[2] - x) < radius and abs(s[3] - z) < radius] if radius <= 45000 else []
         staedte = [[o["name"], round(o["x"]), round(o["z"])] for o in self.orte
                    if o["art"] == "city" and abs(o["x"] - x) < radius and abs(o["z"] - z) < radius]
-        ergebnis = {"strassen": self.anzeige.umgebung(x, z, radius), "staedte": staedte,
+        strassen = self.anzeige.umgebung(x, z, radius) if nah else self.strassen_fern(x, z, radius)
+        grenznamen = [s for s in self.grenznamen
+                      if abs(s[0] - x) < radius and abs(s[1] - z) < radius] if radius <= 120000 else []
+        ergebnis = {"strassen": strassen, "staedte": staedte, "grenznamen": grenznamen,
                     "hoefe": hoefe, "orte": orte, "faehren": self.faehren, "schilder": schilder,
                     **self.hintergrund.umgebung(x, z, radius)}
         if not nah:                      # weit weg: weniger Punkte, läuft flüssiger
             fein = radius / 1200
-            for art in ("strassen", "land", "grenzen"):
-                ergebnis[art] = [vereinfachen(l, fein) for l in ergebnis[art]
-                                 if art != "strassen" or len(l) > 4
-                                 or abs(l[0] - l[-2]) + abs(l[1] - l[-1]) >= fein]
+            for art in ("land", "grenzen"):
+                ergebnis[art] = [vereinfachen(l, fein) for l in ergebnis[art]]
         return ergebnis
 
     def ziel_vom_auftrag(self, stadt_id, firma):
@@ -331,7 +431,7 @@ class Karte:
                 for e in self.aus.get(nr, ()):
                     starts.append((0, e, self.ab[e]))
         linie, meter = [], 0.0
-        hinweise, kreisel = [], False
+        hinweise, kreisel, auf_see = [], False, []
         for nummer, (zx, zz) in enumerate(ziele):
             weg = self.suche(starts, zx, zz, art)
             if weg is None:
@@ -345,6 +445,8 @@ class Karte:
                 if zug in (1, 2, 3, 5, 6, 7) and not (zug == 3 and kreisel) and (i or nummer):
                     hinweise.append([2 * len(linie), zug, self.ausfahrt[e] if zug == 3 else 0])
                 kreisel = zug == 3
+                if self.faehre[e]:                  # Fährabschnitte werden gestrichelt
+                    auf_see.extend(2 * j for j in range(max(0, len(linie) - 1), len(linie) + len(pkt) - 1))
                 linie.extend(pkt)
             ende = weg[-1]
             starts = [(0, f, self.ab[f]) for f in self.aus.get(self.v[ende], ())
@@ -352,4 +454,4 @@ class Karte:
         for (ax, az), (bx, bz) in zip(linie, linie[1:]):
             meter += math.hypot(bx - ax, bz - az)
         return {"linie": [round(w) for p in linie for w in p], "km": meter * 19 / 1000,
-                "hinweise": hinweise}      # [Stelle in der Linie, Art, Kreisel-Ausfahrt]
+                "hinweise": hinweise, "faehre": auf_see}      # [Stelle in der Linie, Art, Kreisel-Ausfahrt]

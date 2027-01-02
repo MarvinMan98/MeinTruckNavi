@@ -280,12 +280,8 @@ def route_berechnen(punkte, art="beste"):
     if not ziele:
         return {"fehler": hinweis or "Kein Ziel: Auftrag annehmen oder auf die Karte tippen"}
     ergebnis = KARTE.route(d["x"], d["z"], d["kurs"], ziele, art)
-    if ergebnis:                        # Fährabschnitte, damit sie gestrichelt werden
-        l = ergebnis["linie"]
-        ergebnis["faehre"] = [i for i in range(0, len(l) - 3, 2)
-                              if KARTE.faehrennetz.auf_faehre(*l[i:i + 4], 30)]
-        if hinweis:
-            ergebnis["hinweis"] = hinweis
+    if ergebnis and hinweis:
+        ergebnis["hinweis"] = hinweis
     return ergebnis or {"fehler": "Keine Route gefunden"}
 
 
