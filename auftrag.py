@@ -31,10 +31,11 @@ def neuer_auftrag(d):
             "verguetung": d.get("verguetung", 0), "km_geplant": d.get("km_geplant", 0),
             "gewicht": d.get("gewicht", 0), "frist": d.get("frist", 0),
             "start_zeit": d.get("spielzeit", 0), "maut": 0, "faehre": 0, "zug": 0,
-            "strafe": 0, "liter": 0, "tankstopps": 0}
+            "strafe": 0, "liter": 0, "tankstopps": 0,
+            "fahrer": d.get("profil", ""), "lkw": d.get("lkw", "")}
     if d.get("bus"):
         halte = d["bus"]["haltestellen"]
-        neu.update(art="bus", nach=halte[-1]["name"],
+        neu.update(art="bus", nach=halte[-1]["name"], gaeste=sum(h["gaeste"] for h in halte[1:]),
                    haltestellen=[{"name": h["name"], "plan": h["plan"]} for h in halte])
     return neu
 
@@ -69,6 +70,7 @@ def pruefen(d):
                     "xp": d.get("xp", 0) if geliefert else 0,
                     "km": d.get("km_gefahren", 0) if geliefert else 0,
                     "schaden": d.get("frachtschaden", 0) if geliefert else 0,
+                    "ende_zeit": d.get("spielzeit", 0),
                     "dauer_min": max(0, d.get("spielzeit", 0) - auftrag["start_zeit"])}
                 if auftrag.get("art") == "bus":
                     buch["abrechnung"].update(

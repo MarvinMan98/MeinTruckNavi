@@ -65,6 +65,29 @@
   .zeile.summe { border-bottom: 0; font-size: 22px; padding-top: 14px; }
   .plus { color: #4ade80; } .minus { color: #ff6b6b; }
   .haupt { width: 100%; margin-top: 16px; padding: 14px; border-radius: 14px; background: #2563eb; font-weight: 700; }
+  /* Frachtbrief und Fahrschein: helles Papier im dunklen Blatt */
+  .papier { position: relative; background: #fbfaf4; color: #1c1c1c; border-radius: 6px; font-size: 12px; margin: 10px 0; }
+  .cmr { border: 1.5px solid #a3262b; display: grid; grid-template-columns: 1fr 1fr; }
+  .cmr > div { border: .5px solid #a3262b; padding: 4px 6px; min-width: 0; overflow-wrap: anywhere; }
+  .cmr .breit { grid-column: 1 / -1; }
+  .cmr small, .ticket small { display: block; font-size: 9px; color: #a3262b; text-transform: uppercase; letter-spacing: .02em; }
+  .cmr b { display: block; font-size: 13px; }
+  .cmr .titel { display: flex; justify-content: space-between; align-items: center; color: #a3262b; font-weight: 800; }
+  .cmr .titel span:first-child { font-size: 26px; letter-spacing: .06em; }
+  .cmr .titel span:last-child { text-align: right; font-size: 11px; }
+  .unterschriften { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); border: 0 !important; padding: 0 !important; }
+  .unterschriften > div { border: .5px solid #a3262b; padding: 4px 5px; min-height: 84px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .unterschrift { font-family: "Dancing Script", "Segoe Script", "Snell Roundhand", cursive; font-style: italic; font-size: 17px; line-height: 1.05; color: #1a3fa8; transform: rotate(-4deg); overflow-wrap: anywhere; text-align: center; }
+  .ticket { border-radius: 14px; overflow: hidden; }
+  .ticket > div { padding: 10px 14px; }
+  .ticket .kopfband { background: #1d4ed8; color: #fff; display: flex; justify-content: space-between; font-weight: 800; letter-spacing: .1em; }
+  .ticket .strecke { font-size: 19px; font-weight: 800; }
+  .ticket .halt { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px dotted #bbb; }
+  .ticket .abriss { border-top: 2px dashed #999; display: flex; justify-content: space-between; gap: 10px; }
+  .ticket .abriss b { display: block; font-size: 15px; }
+  .stempel { position: absolute; right: 12px; top: 42%; border: 4px double currentColor; border-radius: 12px; padding: 8px 14px; color: #c81e1e; font-weight: 900; font-size: 20px; text-align: center; letter-spacing: .08em; transform: rotate(-14deg); opacity: .75; pointer-events: none; animation: stempeln .5s .4s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+  .stempel span { display: block; font-size: 11px; letter-spacing: 0; }
+  @keyframes stempeln { from { opacity: 0; transform: rotate(-14deg) scale(2.4); } }
   .neben { width: 100%; margin-top: 8px; padding: 8px; background: none; color: #94a5bd; font-size: 13px; }
 </style>
 </head>
@@ -265,32 +288,94 @@ function zeile(name, wert, klasse) {
   return z;
 }
 
+const spieltag = min => min ? TAGE[Math.floor(min / 1440) % 7] + ' ' + uhr(min % 1440) : '';
+const fahrerName = a => gemerkt('fahrername') || a.fahrer || (daten && daten.profil) || 'Fahrer';
+
+function kasten(nummer, titel, haupt, weitere = [], klasse = '') {
+  const k = element('div', '', klasse);
+  k.append(element('small', nummer + ' ' + titel), element('b', haupt || '–'));
+  weitere.filter(Boolean).forEach(t => k.append(element('div', t)));
+  return k;
+}
+function unterschriftFeld(nummer, titel, name, unter) {    // ohne Name bleibt das Feld leer
+  const k = element('div', '');
+  k.append(element('small', nummer + ' ' + titel), element('div', name, 'unterschrift'), element('small', unter));
+  return k;
+}
+function stempel(wort, unter) {
+  const s = element('div', wort, 'stempel');
+  s.append(element('span', unter));
+  return s;
+}
+
+// Frachtbrief: wird beim Annehmen ausgefüllt, beim Abliefern quittiert der Empfänger
+function frachtbrief(a, fertig) {
+  const blatt = element('div', '', 'papier cmr'), fahrer = fahrerName(a);
+  const absender = a.von_firma || a.von, empfaenger = a.nach_firma || a.nach;
+  const titel = element('div', '', 'breit titel');
+  const rechts = element('span', 'Internationaler Frachtbrief');
+  rechts.append(element('br', ''), 'Nr. ETS2-' + String(a.nummer).padStart(5, '0'));
+  titel.append(element('span', 'CMR'), rechts);
+  const tonnen = (a.gewicht / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' t';
+  blatt.append(titel,
+    kasten(1, 'Absender', a.von_firma, [a.von]),
+    kasten(16, 'Frachtführer', fahrer, [a.lkw]),
+    kasten(2, 'Empfänger', a.nach_firma, [a.nach]),
+    kasten(4, 'Übernahme (Ort, Tag)', a.von, [spieltag(a.start_zeit)]),
+    kasten(3, 'Auslieferungsort', a.nach),
+    kasten(13, 'Anweisungen', a.frist ? 'Liefern bis ' + spieltag(a.frist) : '–', [a.km_geplant ? a.km_geplant + ' km' : '']),
+    kasten(9, 'Bezeichnung des Gutes', a.fracht),
+    kasten(11, 'Bruttogewicht', tonnen),
+    kasten(19, 'Frachtvergütung', a.verguetung ? euro(a.verguetung) : '–'),
+    kasten(18, 'Vorbehalte', !fertig ? '–' : !a.geliefert ? 'Transport abgebrochen'
+      : a.schaden >= .005 ? 'Ware beschädigt: ' + Math.round(a.schaden * 100) + ' %' : 'Ohne Beanstandung'));
+  const felder = element('div', '', 'unterschriften');
+  felder.append(
+    unterschriftFeld(22, 'Absender', absender, a.von),
+    unterschriftFeld(23, 'Frachtführer', fahrer, spieltag(a.start_zeit)),
+    unterschriftFeld(24, 'Gut empfangen', fertig && a.geliefert ? empfaenger : '',
+      fertig && a.geliefert ? a.nach + ' ' + spieltag(a.ende_zeit) : 'bei Ablieferung'));
+  blatt.append(felder);
+  if (fertig && !a.geliefert) blatt.append(stempel('STORNIERT', 'Nicht ausgeliefert'));
+  return blatt;
+}
+
+// Bus: Fahrschein, der am Ziel abgestempelt wird
+function fahrschein(a, fertig) {
+  const blatt = element('div', '', 'papier ticket');
+  const band = element('div', '', 'kopfband');
+  band.append(element('span', 'FAHRSCHEIN'), element('span', 'Nr. ' + String(a.nummer).padStart(5, '0')));
+  const mitte = element('div', '');
+  mitte.append(element('div', a.von + ' → ' + a.nach, 'strecke'));
+  a.haltestellen.forEach((h, i) => {
+    const z = element('div', '', 'halt');
+    z.append(element('span', h.name), element('span', (i ? 'an ' : 'ab ') + (h.plan ? spieltag(h.plan) : '–')));
+    mitte.append(z);
+  });
+  const unten = element('div', '', 'abriss');
+  for (const [name, wert] of [['Fahrer', fahrerName(a)], ['Fahrgäste', a.gaeste || '–'], ['Fahrpreis', a.verguetung ? euro(a.verguetung) : '–']]) {
+    const feld = element('div', '');
+    feld.append(element('small', name), element('b', wert));
+    unten.append(feld);
+  }
+  blatt.append(band, mitte, unten);
+  if (fertig) blatt.append(a.geliefert ? stempel('ENTWERTET', a.nach + ' · ' + spieltag(a.ende_zeit)) : stempel('STORNIERT', 'Fahrt abgebrochen'));
+  return blatt;
+}
+
 function karteZeigen(art) {
   const blatt = $('blatt'), a = buchStand && (art === 'auftrag' ? buchStand.aktuell : buchStand.abrechnung);
   if (!a) return;
   offeneKarte = art;
   const bus = a.art === 'bus', wort = bus ? 'Busfahrt' : 'Auftrag';
   const kopf = art === 'auftrag' ? (bus ? 'Neue Busfahrt' : 'Neuer Auftrag') : wort + (a.geliefert ? ' abgeschlossen ✔' : ' abgebrochen');
-  blatt.replaceChildren(element('h2', kopf), element('h1', a.fracht || 'Fracht'),
-    zeile('Von', a.von + (a.von_firma ? ' · ' + a.von_firma : '')),
-    zeile('Nach', a.nach + (a.nach_firma ? ' · ' + a.nach_firma : '')));
-  if (bus) a.haltestellen.forEach((h, i) => blatt.append(zeile(`Halt ${i + 1}: ${h.name}`, h.plan ? uhr(h.plan % 1440) : '–')));
-  if (art === 'auftrag' && bus) {
-    if (a.km_geplant) blatt.append(zeile('Entfernung', a.km_geplant + ' km'));
-    if (a.verguetung) blatt.append(zeile('Vergütung', euro(a.verguetung), 'summe'));
-  } else if (art === 'auftrag') {
-    blatt.append(zeile('Gewicht', (a.gewicht / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' t'),
-      zeile('Entfernung', a.km_geplant + ' km'));
-    if (daten && a.frist > daten.spielzeit) blatt.append(zeile('Lieferfrist (Spielzeit)', dauer(a.frist - daten.spielzeit)));
-    blatt.append(zeile('Vergütung', euro(a.verguetung), 'summe'));
-  }
+  blatt.replaceChildren(element('h2', kopf), (bus ? fahrschein : frachtbrief)(a, art === 'abrechnung'));
   // Kosten: beim laufenden Auftrag bisher angefallen
   const sprit = a.liter * spritpreis();
   if (art === 'abrechnung') {
     if (a.geliefert) blatt.append(zeile('Gefahren', Math.round(a.km) + ' km'), zeile('Dauer (Spielzeit)', dauer(a.dauer_min)),
       bus ? zeile('Fahrgastzufriedenheit', Math.round(a.zufriedenheit * 100) + ' %') : zeile('Frachtschaden', Math.round(a.schaden * 100) + ' %'),
       zeile('Erfahrung', '+' + a.xp + ' XP'));
-    if (a.geliefert && a.verguetung) blatt.append(zeile('Angeboten', euro(a.verguetung)));
     blatt.append(zeile(a.geliefert ? 'Ausgezahlt' : 'Vertragsstrafe', euro(a.erloes), a.erloes >= 0 ? 'plus' : 'minus'));
   }
   const kosten = [['Maut', a.maut], ['Fähre', a.faehre], ['Zug', a.zug], ['Strafen', a.strafe]];
@@ -306,10 +391,7 @@ function karteZeigen(art) {
   blatt.append(zu);
   if (a.liter) {
     const preis = element('button', `Spritpreis ändern (${spritpreis().toLocaleString('de-DE')} €/l)`, 'neben');
-    preis.onclick = () => {
-      const neu = parseFloat((prompt('Preis je Liter in Euro', spritpreis()) || '').replace(',', '.'));
-      if (neu > 0) { merken('spritpreis', neu); karteZeigen(art); }
-    };
+    preis.onclick = () => spritpreisAendern(() => karteZeigen(art));
     blatt.append(preis);
   }
   if (art === 'auftrag' && buchStand.abrechnung) {
@@ -749,6 +831,18 @@ function fenster(titel, ...inhalt) {
   $('dialog').style.display = 'flex';
 }
 
+function eingabe(titel, wert, fertig, zurueck) {   // eigenes Feld, weil die App kein prompt() kennt
+  const feld = document.createElement('input'), ok = element('button', 'Speichern', 'haupt');
+  feld.value = wert;
+  ok.onclick = () => { fertig(feld.value.trim()); zurueck(); };
+  fenster(titel, feld, ok);
+  feld.focus();
+}
+const spritpreisAendern = zurueck => eingabe('Preis je Liter in Euro', String(spritpreis()).replace('.', ','), text => {
+  const neu = parseFloat(text.replace(',', '.'));
+  if (neu > 0) merken('spritpreis', neu);
+}, zurueck);
+
 $('suche').onclick = () => {
   const feld = document.createElement('input'), liste = element('div', '');
   feld.placeholder = 'Stadt oder Firma, z. B. ika kalmar';
@@ -777,11 +871,10 @@ $('einstellungen').onclick = () => {
     knopf('Route: ' + ROUTEN[routenArt].replace(' Route', ''), () => { routenArtWechseln(); $('einstellungen').onclick(); }),
     knopf('Ankunftszeit: ' + (real ? 'REAL' : 'SIM'), () => { $('modus').onclick(); $('einstellungen').onclick(); }),
     knopf('Karte: ' + (fahrtrichtung ? 'Fahrtrichtung oben' : 'Norden oben'), () => { $('nord').onclick(); $('einstellungen').onclick(); }),
-    knopf(`Spritpreis: ${spritpreis().toLocaleString('de-DE')} €/l`, () => {
-      const neu = parseFloat((prompt('Preis je Liter in Euro', spritpreis()) || '').replace(',', '.'));
-      if (neu > 0) merken('spritpreis', neu);
-      $('einstellungen').onclick();
-    }));
+    knopf('Fahrername: ' + (gemerkt('fahrername') || (daten && daten.profil) || 'automatisch'), () =>
+      eingabe('Name für die Unterschrift (leer = ETS2-Profilname)', gemerkt('fahrername') || '',
+        text => merken('fahrername', text), () => $('einstellungen').onclick())),
+    knopf(`Spritpreis: ${spritpreis().toLocaleString('de-DE')} €/l`, () => spritpreisAendern(() => $('einstellungen').onclick())));
 };
 $('zentrieren').onclick = () => { frei = null; };
 $('nord').onclick = () => { fahrtrichtung = !fahrtrichtung; frei = null; merken('richtung', fahrtrichtung ? 'fahrt' : 'nord'); };
