@@ -351,12 +351,10 @@ async function karteLaden() {
     for (const l of u.strassen) pfad(strassen, l);
     for (const l of u.hoefe) { pfad(hoefe, l); hoefe.closePath(); }
     const land = new Path2D(), grenzen = new Path2D(), faehren = new Path2D();
-    const flaechen = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     for (const l of u.land) pfad(land, l);
     for (const l of u.grenzen) pfad(grenzen, l);
     for (const l of u.faehren) pfad(faehren, l);
-    for (const [farbe, l] of u.flaechen) pfad(flaechen[farbe] || flaechen[0], l);
-    welt = { land, grenzen, faehren, flaechen, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
+    welt = { grenznamen: u.grenznamen || [], land, grenzen, faehren, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
     mitte = [d.x, d.z]; radiusGeladen = radius;
   } finally { laedt = false; }
 }
@@ -448,14 +446,13 @@ function zeichnen(jetzt) {
   const k = kamera();
   stift.translate(k.bx, k.by);
   stift.rotate(k.w); stift.scale(zoom, zoom); stift.translate(-k.x, -k.z);
-  // von unten nach oben: Land, Grenzen, Flächen, Höfe, Fähren, Straßen
-  stift.fillStyle = '#262d38'; stift.fill(welt.land);
-  stift.strokeStyle = '#66788f'; stift.lineWidth = 1.5 / zoom; stift.stroke(welt.grenzen);
-  ['#3d4654', '#4d4936', '#574631', '#2e4538'].forEach((farbe, i) => { stift.fillStyle = farbe; stift.fill(welt.flaechen[i]); });
-  stift.fillStyle = '#35465c'; stift.fill(welt.hoefe);
+  // von unten nach oben: Fähren, Land (deckt Fährlinien über Land ab), Grenzen, Höfe, Straßen
   stift.setLineDash([5 / zoom, 7 / zoom]); stift.lineCap = 'butt';
   stift.strokeStyle = 'rgba(127, 182, 232, 0.32)'; stift.lineWidth = 1 / zoom; stift.stroke(welt.faehren);
   stift.setLineDash([]); stift.lineCap = 'round';
+  stift.fillStyle = '#262d38'; stift.fill(welt.land);
+  stift.strokeStyle = '#b08fc7'; stift.lineWidth = 1 / zoom; stift.stroke(welt.grenzen);
+  stift.fillStyle = '#35465c'; stift.fill(welt.hoefe);
   stift.strokeStyle = '#9dadc4';
   stift.lineWidth = Math.max(0.8, Math.min(3.5, zoom * 90)) / zoom; stift.stroke(welt.strassen);
   if (route) {
@@ -506,11 +503,13 @@ function beschriften(breite, hoehe) {
     const [x, y] = bildschirm(gx, gz);
     if (sichtbar(x, y) && frei_(x, y, stift.measureText(name).width)) stift.fillText(name, x, y);
   }
+  if (zoom >= 0.008) grenzenBeschriften(sichtbar, frei_);
   if (zoom >= 0.02) schilderZeichnen(sichtbar, frei_);
-  if (zoom >= 0.03) haltestellenZeichnen(sichtbar);
+  if (zoom >= 0.03) { sonderorteZeichnen(sichtbar, frei_); haltestellenZeichnen(sichtbar); }
   if (zoom < 0.09) return;                        // Firmen erst beim Hineinzoomen
   const gesetzt = [];                             // gleiche Symbole nicht übereinander
   for (const [art, name, gx, gz] of welt.orte) {
+    if (SONDER[art]) continue;
     const [x, y] = bildschirm(gx, gz);
     if (!sichtbar(x, y)) continue;
     if (gesetzt.some(o => o.art === art && Math.hypot(o.x - x, o.y - y) < 22)) continue;
@@ -522,6 +521,45 @@ function beschriften(breite, hoehe) {
   }
 }
 
+// Ländername klein auf beiden Seiten der Grenze
+function grenzenBeschriften(sichtbar, frei_) {
+  const gesetzt = [], w = kamera().w;
+  stift.font = '600 10px system-ui'; stift.textAlign = 'center'; stift.fillStyle = '#c9b3da';
+  for (const [gx, gz, nx, nz, a, b] of welt.grenznamen) {
+    const [x, y] = bildschirm(gx, gz);
+    if (!sichtbar(x, y)) continue;
+    const paar = [a, b].sort().join('|');
+    if (gesetzt.some(g => g.paar === paar && Math.hypot(g.x - x, g.y - y) < 280)) continue;
+    gesetzt.push({ paar, x, y });
+    const rx = nx * Math.cos(w) - nz * Math.sin(w), ry = nx * Math.sin(w) + nz * Math.cos(w);
+    for (const [name, seite] of [[a, 1], [b, -1]]) {
+      const breit = stift.measureText(name).width;
+      const ab = 7 + Math.abs(rx) * breit / 2;        // Abstand, damit der Name neben der Linie steht
+      const px = x + seite * rx * ab, py = y + seite * ry * ab;
+      if (frei_(px, py + 3, breit)) stift.fillText(name, px, py + 3);
+    }
+  }
+}
+
+// Händler, Werkstätten, Arbeitsagenturen, Aussichts- und Fotopunkte
+const SONDER = { dealer: 'haendler', service: 'werkstatt', recruitment_agency: 'agentur', viewpoint: 'aussicht', landmark: 'foto' };
+const anHalt = (x, z) => welt.bushalte.some(([a, b]) => Math.hypot(a - x, b - z) < 200);
+function sonderorteZeichnen(sichtbar, frei_) {
+  const gesetzt = [];
+  for (const [art, name, gx, gz] of welt.orte) {
+    if (!SONDER[art]) continue;
+    const [x, y] = bildschirm(gx, gz);
+    if (!sichtbar(x, y) || gesetzt.some(o => o.art === art && Math.hypot(o.x - x, o.y - y) < 20)) continue;
+    gesetzt.push({ art, x, y });
+    const g = zoom >= 0.07 ? 21 : 16;
+    symbol(art === 'viewpoint' && anHalt(gx, gz) ? 'aussichthalt' : SONDER[art], x, y, g);
+    if (zoom >= 0.12 && (art === 'dealer' || art === 'viewpoint' || art === 'landmark')) {
+      stift.font = '11px system-ui'; stift.textAlign = 'center'; stift.fillStyle = '#e8eef7';
+      if (frei_(x, y + g, stift.measureText(name).width)) stift.fillText(name, x, y + g + 2);
+    }
+  }
+}
+
 // Kartensymbole: Schild (Farbe, Form) mit weißem Bild auf einem 24er-Raster
 const BILDER = {
   gas:     { farbe: '#00897b', bild: 'M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15zM4 20h11v1.6H4zM7 6.5v4h5v-4zM14 9h2a2 2 0 012 2v5a1 1 0 002 0V9.5L17 6.5l1-1 3.5 3.5V16a2.5 2.5 0 01-5 0v-5a.5.5 0 00-.5-.5h-2z' },
@@ -530,6 +568,11 @@ const BILDER = {
   waage:   { farbe: '#d97706', bild: 'M11 4h2v2h7v1.6h-7V18h3v2H8v-2h3V7.600H4V6h7zM6 7.6l3 6.4a3 3 0 01-6 0zM18 7.6l3 6.4a3 3 0 01-6 0z' },
   grenze:  { farbe: '#546e7a', bild: 'M6 3h1.8v18H6zM7.800 4.500H19l-2.500 4 2.500 4H7.800z' },
   firma:   { farbe: '#b7791f', bild: 'M3 20V9l9-5 9 5v11h-4v-7H7v7zM8 14h8v1.8H8zM8 17h8v1.800H8z' },
+  haendler:  { farbe: '#c62828', bild: 'M2 7h11v9H2zM14 10h4l3 3v3h-7zM6 15.5a2.2 2.2 0 100 4.400 2.200 2.200 0 000-4.400zM17 15.500a2.200 2.200 0 100 4.400 2.200 2.200 0 000-4.400z' },
+  werkstatt: { farbe: '#455a64', bild: 'M21 6.5a5 5 0 01-6.700 5.800L7 19.600 4.400 17l7.300-7.300A5 5 0 0117.500 3L14.500 6l.7 2.800 2.800.7z' },
+  agentur:   { farbe: '#6d4c41', bild: 'M9 4h6v3h6v13H3V7h6zM10.500 5.500V7h3V5.500zM12 10a2 2 0 100 4 2 2 0 000-4zM8 18.500h8c0-2-2-3.500-4-3.500s-4 1.500-4 3.500z' },
+  aussicht:  { farbe: '#2e7d32', bild: 'M7 5h3v3H7zM14 5h3v3h-3zM6 9h5v3h2V9h5l3 7a4 4 0 01-8 0v-1h-2v1a4 4 0 01-8 0z' },
+  foto:      { farbe: '#ad1457', bild: 'M3 4h18v16H3zM5 6v10l5-5 3 3 3-4 3 4V6zM9 7.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3z' },
 };
 for (const b of Object.values(BILDER)) b.pfad = new Path2D(b.bild);
 
@@ -538,6 +581,16 @@ function symbol(art, x, y, g = 20) {               // g = Kantenlänge in Bildpu
   stift.translate(x - g / 2, y - g / 2);
   stift.scale(g / 24, g / 24);
   stift.beginPath();
+  if (art === 'aussichthalt') {                   // halb Aussichtspunkt, halb Haltestelle
+    stift.roundRect(0, 0, 24, 24, 5); stift.clip();
+    stift.fillStyle = BILDER.aussicht.farbe; stift.fillRect(0, 0, 24, 24);
+    stift.fillStyle = '#ffd400'; stift.beginPath(); stift.moveTo(24, 0); stift.lineTo(24, 24); stift.lineTo(0, 24); stift.closePath(); stift.fill();
+    stift.save(); stift.translate(0, 0); stift.scale(0.58, 0.58); stift.fillStyle = '#fff'; stift.fill(BILDER.aussicht.pfad, 'evenodd'); stift.restore();
+    stift.fillStyle = '#0b7a3b'; stift.font = '800 13px system-ui'; stift.textAlign = 'center'; stift.textBaseline = 'middle'; stift.fillText('H', 17, 18);
+    stift.strokeStyle = '#fff'; stift.lineWidth = 2.5; stift.strokeRect(0, 0, 24, 24);
+    stift.restore();
+    return;
+  }
   const b = BILDER[art];
   if (art === 'halt') stift.arc(12, 12, 12, 0, 7);
   else if (b && b.rund) stift.arc(12, 12, 12.5, 0, 7);
@@ -583,7 +636,9 @@ function schilderZeichnen(sichtbar, frei_) {
 }
 
 function haltestellenZeichnen(sichtbar) {
+  const aussicht = welt.orte.filter(o => o[0] === 'viewpoint');
   for (const [gx, gz] of welt.bushalte) {
+    if (aussicht.some(o => Math.hypot(o[2] - gx, o[3] - gz) < 200)) continue;   // steckt im geteilten Symbol
     const [x, y] = bildschirm(gx, gz);
     if (sichtbar(x, y)) symbol('halt', x, y, zoom >= 0.07 ? 20 : 14);
   }

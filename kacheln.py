@@ -176,6 +176,48 @@ def umrechner(z, kx, ky, groesse):
     return um
 
 
+def mittellinien(linien, grenze=300):
+    """Die Grenzen liegen als schmales Band vor (zwei Ränder). Daraus wird eine Linie:
+    jeder Punkt rückt in die Mitte zwischen sich und dem gegenläufigen Rand."""
+    fein = []
+    for l in linien:
+        punkte = [(l[0], l[1])]
+        for i in range(2, len(l) - 1, 2):
+            ax, az = punkte[-1]
+            n = int(math.hypot(l[i] - ax, l[i + 1] - az) // 200) + 1
+            punkte += [(ax + (l[i] - ax) * s / n, az + (l[i + 1] - az) * s / n) for s in range(1, n + 1)]
+        fein.append(punkte)
+    raster = {}
+    for punkte in fein:
+        for (ax, az), (bx, bz) in zip(punkte, punkte[1:]):
+            c = (int((ax + bx) / 2 // 1000), int((az + bz) / 2 // 1000))
+            raster.setdefault(c, []).append((ax, az, bx - ax, bz - az))
+    ergebnis = []
+    for punkte in fein:
+        neu = []
+        for i, (x, z) in enumerate(punkte):
+            vx, vz = punkte[min(i + 1, len(punkte) - 1)]
+            ux, uz = punkte[max(i - 1, 0)]
+            rx, rz = vx - ux, vz - uz
+            beste = None
+            for cx in (-1, 0, 1):
+                for cz in (-1, 0, 1):
+                    for ax, az, dx, dz in raster.get((int(x // 1000) + cx, int(z // 1000) + cz), ()):
+                        lang = math.hypot(dx, dz) * math.hypot(rx, rz)
+                        if not lang or (dx * rx + dz * rz) / lang > -0.7:
+                            continue
+                        t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+                        qx, qz = ax + t * dx, az + t * dz
+                        d = math.hypot(x - qx, z - qz)
+                        if d < grenze and (beste is None or d < beste[0]):
+                            beste = (d, qx, qz)
+            if beste:
+                x, z = (x + beste[1]) / 2, (z + beste[2]) / 2
+            neu += [round(x), round(z)]
+        ergebnis.append(neu)
+    return ergebnis
+
+
 class Strassenkacheln(Kacheldatei):
     faehren = None          # Faehrennetz: diese Stücke werden weggelassen
 
@@ -196,10 +238,10 @@ class Strassenkacheln(Kacheldatei):
 
 
 class Hintergrundkacheln(Kacheldatei):
-    """Land, Ländergrenzen, Flächen in Städten und Ländernamen."""
+    """Land, Ländergrenzen und Ländernamen."""
 
     def auswerten(self, z, x, y, d):
-        bild = {"land": [], "grenzen": [], "flaechen": [], "laender": []}
+        bild = {"land": [], "grenzen": [], "laender": []}
         for name, groesse, objekte in ebenen(d):
             um = umrechner(z, x, y, groesse)
 
@@ -222,22 +264,27 @@ class Hintergrundkacheln(Kacheldatei):
                                 linie.append(b)
                         if len(linie) > 1:
                             bild["grenzen"].append(um(linie))
-                elif name in ("mapAreas", "prefabs") and z >= 9:
-                    bild["flaechen"].extend([eig.get("color", 0), um(t)] for t in teilstuecke(g))
                 elif name == "countrynames":
                     for t in teilstuecke(g):
                         px, py = t[0]
                         if 0 <= px < groesse and 0 <= py < groesse:
                             bild["laender"].append([eig.get("name", b"").decode(), *um(t[:1])])
+        bild["grenzen"] = mittellinien(bild["grenzen"])
         return bild
 
     def umgebung(self, x, z, radius):
         stufe = 9 if radius <= 14000 else 7 if radius <= 45000 else 5
-        gesamt = {"land": [], "grenzen": [], "flaechen": [], "laender": []}
+        gesamt = {"land": [], "grenzen": [], "laender": []}
         for kachel in self.bereich(stufe, x, z, radius):
             for art, liste in kachel.items():
                 gesamt[art].extend(liste)
         return gesamt
+
+    def alle_grenzen(self, stufe=7):
+        n = 1 << stufe
+        for kx in range(n):
+            for ky in range(n):
+                yield from self.kachel(stufe, kx, ky)["grenzen"]
 
     def schilder(self, stufe=7):
         """Alle Straßennummern und Symbole der ganzen Karte: [art, text, x, z]."""
