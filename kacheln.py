@@ -241,7 +241,7 @@ class Hintergrundkacheln(Kacheldatei):
     """Land, Ländergrenzen und Ländernamen."""
 
     def auswerten(self, z, x, y, d):
-        bild = {"land": [], "grenzen": [], "laender": []}
+        bild = {"land": [], "grenzen": [], "laender": [], "flaechen": [], "gebaeude": []}
         for name, groesse, objekte in ebenen(d):
             um = umrechner(z, x, y, groesse)
 
@@ -250,7 +250,11 @@ class Hintergrundkacheln(Kacheldatei):
                            for i in (0, 1))
 
             for eig, g in objekte:
-                if name == "water":            # enthält trotz des Namens die Landflächen
+                if name in ("prefabs", "mapAreas", "footprints"):    # Rastplätze, Höfe, Gebäude
+                    if z >= 9:
+                        bild["gebaeude" if name == "footprints" else "flaechen"].extend(
+                            um(t) for t in teilstuecke(g) if len(t) > 2)
+                elif name == "water":          # enthält trotz des Namens die Landflächen
                     bild["land"].extend(um(t) for t in teilstuecke(g))
                 elif name == "countries":
                     for ring in teilstuecke(g):
@@ -274,7 +278,7 @@ class Hintergrundkacheln(Kacheldatei):
 
     def umgebung(self, x, z, radius):
         stufe = 9 if radius <= 14000 else 7 if radius <= 45000 else 5
-        gesamt = {"land": [], "grenzen": [], "laender": []}
+        gesamt = {"land": [], "grenzen": [], "laender": [], "flaechen": [], "gebaeude": []}
         for kachel in self.bereich(stufe, x, z, radius):
             for art, liste in kachel.items():
                 gesamt[art].extend(liste)
