@@ -21,6 +21,7 @@ import auftrag
 import blitzer
 import bus
 import haltorte
+import profil
 from karte import Karte
 
 PORT = 8000
@@ -219,6 +220,7 @@ def ueberwachen():
     while True:
         try:
             daten = demo_fahrt() if DEMO else spiel_lesen()
+            daten["profil"] = "Testfahrer" if DEMO else profil.name()
             blitzer.pruefen(daten)
             auftrag.pruefen(daten)
             mitschneiden(daten)
