@@ -32,6 +32,8 @@ ZELLE = 2000                       # Rastergröße für die schnelle Umkreissuch
 
 # Routenarten: Aufschlag auf die Länge je Straßenrang (0 = Landstraße ... 3 = Autobahn).
 # "kurz" zählt nur die Meter, "schnell" meidet alles außer der Autobahn deutlich.
+# Zuschlag, wenn es an einer Gabelung unnötig auf die Abfahrts- oder Parallelspur ginge
+ABFAHREN = {"beste": 500, "schnell": 500, "kurz": 120}
 ARTEN = {"beste": (1.35, 1.2, 1.2, 1.0), "schnell": (1.9, 1.4, 1.4, 1.0), "kurz": (1.0, 1.0, 1.0, 1.0)}
 
 
@@ -178,6 +180,7 @@ class Karte:
             if o["art"] == "landmark" and "Bridge" in o["name"]:
                 self.schilder.append(["bruecke", o["name"], round(o["x"]), round(o["z"])])
 
+        self.echt = {}                    # Grenzlinie -> echte Grenze?
         self.grenznamen = self.grenzen_beschriften()
         self.strassenzuege = self.zuege_bauen()
         self.fern_fertig = {}
@@ -189,6 +192,7 @@ class Karte:
                 paare[min(self.u[e], self.v[e]), max(self.u[e], self.v[e])] = e
         self.faehren = [[round(w) for p in self.punkte(e) for w in p] for e in paare.values()]
         self.faehrennetz = Faehrennetz(self.faehren)
+        self.haefen_bauen(paare.values())
         self.anzeige.faehren = self.faehrennetz
 
         # Firmengelände (Umrisse)
@@ -207,25 +211,46 @@ class Karte:
                 self.hoefe.setdefault(zelle(ring[0], ring[1]), []).append(ring)
 
     # ---------- Anzeige ----------
+    def land_bei(self, x, z):
+        """Das Land an einer Stelle: das des nächstgelegenen bekannten Ortes."""
+        if not hasattr(self, "laenderpunkte"):
+            # Städte, Firmen, Tankstellen, Parkplätze ...: je dichter, desto sicherer das Land
+            self.laenderpunkte = {}
+            for o in self.orte:
+                if o["land"]:
+                    self.laenderpunkte.setdefault((int(o["x"] // 3000), int(o["z"] // 3000)), []).append(o)
+        cx, cz = int(x // 3000), int(z // 3000)
+        for weite in (1, 3, 9):
+            nah = [o for dx in range(-weite, weite + 1) for dz in range(-weite, weite + 1)
+                   for o in self.laenderpunkte.get((cx + dx, cz + dz), ())]
+            if nah:
+                o = min(nah, key=lambda o: (o["x"] - x) ** 2 + (o["z"] - z) ** 2)
+                return LAENDERNAMEN.get(o["land"], o["land"].title())
+        return ""
+
+    def echte_grenze(self, l):
+        """Die Kartendaten enthalten auch kleine Umrisse ohne Grenze (z. B. an Flüssen).
+        Kurze Linien, auf deren beiden Seiten überall dasselbe Land liegt, sind keine."""
+        if max(max(l[0::2]) - min(l[0::2]), max(l[1::2]) - min(l[1::2])) >= 5000:
+            return True
+        schluessel = (len(l), *l[:2], *l[-2:])
+        if schluessel not in self.echt:
+            self.echt[schluessel] = False
+            for i in range(0, len(l) - 3, 2):
+                ax, az, bx, bz = l[i:i + 4]
+                lang = math.hypot(bx - ax, bz - az)
+                if not lang:
+                    continue
+                x, z, nx, nz = (ax + bx) / 2, (az + bz) / 2, -(bz - az) / lang, (bx - ax) / lang
+                if self.land_bei(x + nx * 700, z + nz * 700) != self.land_bei(x - nx * 700, z - nz * 700):
+                    self.echt[schluessel] = True
+                    break
+        return self.echt[schluessel]
+
     def grenzen_beschriften(self):
         """Stellen entlang der Grenzen mit den Ländern beider Seiten: [x, z, nx, nz, a, b].
         Das Land einer Seite ist das des nächstgelegenen bekannten Ortes."""
-        # Städte, Firmen, Tankstellen, Parkplätze ...: je dichter, desto sicherer das Land
-        punkte = {}
-        for o in self.orte:
-            if o["land"]:
-                punkte.setdefault((int(o["x"] // 3000), int(o["z"] // 3000)), []).append(o)
-
-        def land(x, z):
-            cx, cz = int(x // 3000), int(z // 3000)
-            for weite in (1, 3, 9):
-                nah = [o for dx in range(-weite, weite + 1) for dz in range(-weite, weite + 1)
-                       for o in punkte.get((cx + dx, cz + dz), ())]
-                if nah:
-                    o = min(nah, key=lambda o: (o["x"] - x) ** 2 + (o["z"] - z) ** 2)
-                    return LAENDERNAMEN.get(o["land"], o["land"].title())
-            return ""
-
+        land = self.land_bei
         stellen, raster = [], {}
         for l in self.hintergrund.alle_grenzen():
             weg = 1200.0
@@ -249,6 +274,40 @@ class Karte:
                 stellen.append(stelle)
                 weg = 0.0
         return stellen
+
+    def haefen_bauen(self, kanten):
+        """Symbole für Fähren und Eurotunnel. Die Linien werden bis zum Symbol verlängert;
+        was zu einem Verladebahnhof führt, ist ein Bahntunnel."""
+        self.haefen = [[o["art"], o["name"], round(o["x"]), round(o["z"])] for o in self.orte
+                       if o["art"] in ("ferry", "train")]
+        nachbarn, gruppe = {}, {}
+
+        def wurzel(k):
+            while gruppe.setdefault(k, k) != k:
+                gruppe[k] = k = gruppe[gruppe[k]]
+            return k
+
+        for e in kanten:
+            u, v = self.u[e], self.v[e]
+            nachbarn.setdefault(u, set()).add(v)
+            nachbarn.setdefault(v, set()).add(u)
+            gruppe[wurzel(u)] = wurzel(v)
+        enden, bahn = {}, set()             # lose Enden nahe einem Symbol
+        for k, n in nachbarn.items():
+            if len(n) != 1 or not self.haefen:
+                continue
+            x, z = self.knoten[k]
+            art, _, hx, hz = min(self.haefen, key=lambda h: math.hypot(h[2] - x, h[3] - z))
+            if math.hypot(hx - x, hz - z) < 600:
+                enden[k] = [round(x), round(z), hx, hz]
+                if art == "train":
+                    bahn.add(wurzel(k))
+        self.tunnel, faehren = [], []
+        for e, linie in zip(kanten, self.faehren):
+            (self.tunnel if wurzel(self.u[e]) in bahn else faehren).append(linie)
+        for k, linie in enden.items():
+            (self.tunnel if wurzel(k) in bahn else faehren).append(linie)
+        self.faehren = faehren
 
     def zuege_bauen(self):
         """Fügt die Straßenstücke zu durchgehenden Linien zusammen (ohne Fähren).
@@ -318,9 +377,11 @@ class Karte:
         strassen = self.anzeige.umgebung(x, z, radius) if nah else self.strassen_fern(x, z, radius)
         grenznamen = [s for s in self.grenznamen
                       if abs(s[0] - x) < radius and abs(s[1] - z) < radius] if radius <= 120000 else []
+        hintergrund = self.hintergrund.umgebung(x, z, radius)
+        hintergrund["grenzen"] = [l for l in hintergrund["grenzen"] if self.echte_grenze(l)]
         ergebnis = {"strassen": strassen, "staedte": staedte, "grenznamen": grenznamen,
                     "hoefe": hoefe, "orte": orte, "faehren": self.faehren, "schilder": schilder,
-                    **self.hintergrund.umgebung(x, z, radius)}
+                    "haefen": self.haefen, "tunnel": self.tunnel, **hintergrund}
         if not nah:                      # weit weg: weniger Punkte, läuft flüssiger
             fein = radius / 1200
             for art in ("land", "grenzen"):
@@ -336,7 +397,7 @@ class Karte:
         return None
 
     # ---------- Routensuche ----------
-    def start_kanten(self, x, z, kurs):
+    def start_kanten(self, x, z, kurs, weit=False):
         """Straßen in der Nähe, die in Fahrtrichtung verlaufen: (Kosten, Kante, Punktnummer)."""
         vx, vz = -math.sin(kurs * 2 * math.pi), -math.cos(kurs * 2 * math.pi)
         cx, cz = zelle(x, z)
@@ -358,8 +419,12 @@ class Karte:
                 if d < 300 and (bx * vx + bz * vz) / laenge > 0.3 and (beste is None or d < beste[0]):
                     beste = (d, p + 1)
             if beste:
-                treffer.append((beste[0] * 10, e, beste[1]))
-        return sorted(treffer)[:4]
+                treffer.append((beste[0], e, beste[1]))
+        if not treffer:
+            return []
+        # Nachbarfahrbahnen zählen nicht, sonst springt die Route am Start zur Seite
+        naechste = min(treffer)[0]
+        return [(d * 20, e, p) for d, e, p in sorted(treffer) if weit or d <= naechste + 5][:4]
 
     def ziel_knoten(self, x, z):
         cx, cz = zelle(x, z)
@@ -370,6 +435,20 @@ class Karte:
                     nah.append((math.hypot(self.knoten[nr][0] - x, self.knoten[nr][1] - z), nr))
         nah.sort()
         return {nr: d * 5 for d, nr in nah[:30] if d < nah[0][0] + 250}
+
+    def winkel(self, e, f):
+        """Wie stark man beim Wechsel von Stück e auf Stück f lenken muss."""
+        w = abs(self.hin[e] - self.hout[f]) % (2 * math.pi)
+        return min(w, 2 * math.pi - w)
+
+    def verlaesst_geradeaus(self, e, f):
+        """True, wenn f abfährt oder die Spur wechselt, obwohl eine gleich gute Straße geradeaus führt."""
+        if self.manoever[f] not in (5, 6, 7):
+            return False
+        grad = self.winkel(e, f)
+        return any(g != f and self.v[g] != self.u[e] and not self.faehre[g]
+                   and self.rang[g] >= self.rang[f] and self.winkel(e, g) + 0.01 < grad
+                   for g in self.aus.get(self.v[e], ()))
 
     def suche(self, starts, zx, zz, art="beste"):
         """A*-Suche über Straßenstücke. Liefert die Liste der Kanten oder None."""
@@ -411,6 +490,8 @@ class Karte:
                     if min(winkel, 2 * math.pi - winkel) > 2.35:
                         continue          # Wenden auf der Stelle geht mit dem LKW nicht
                 neu = kosten[e] + preis(f)
+                if self.verlaesst_geradeaus(e, f):
+                    neu += ABFAHREN.get(art, ABFAHREN["beste"])
                 if neu < kosten.get(f, float("inf")):
                     kosten[f] = neu
                     vorher[f] = e
@@ -434,6 +515,9 @@ class Karte:
         hinweise, kreisel, auf_see = [], False, []
         for nummer, (zx, zz) in enumerate(ziele):
             weg = self.suche(starts, zx, zz, art)
+            if weg is None and nummer == 0:  # Sackgasse unter dem LKW: auch Nachbarstraßen zulassen
+                starts = self.start_kanten(x, z, kurs, weit=True) or starts
+                weg = self.suche(starts, zx, zz, art)
             if weg is None:
                 return None
             for i, e in enumerate(weg):

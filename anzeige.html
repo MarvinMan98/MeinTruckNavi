@@ -16,9 +16,14 @@
   .rund { border-radius: 50%; background: rgba(20, 27, 38, .92); border: 2px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
   #uhr { position: fixed; top: 10px; right: 10px; padding: 7px 12px; text-align: center; font-weight: 800; border-radius: 14px; }
   #uhr-echt { color: #7dd3fc; } #uhr-spiel { color: #fbbf24; }
-  #abbiegen { display: none; position: fixed; top: 10px; left: 10px; right: 110px; padding: 10px 14px; align-items: center; gap: 12px; }
-  #pfeil { font-size: 40px; line-height: 1; color: #2dd4ff; font-weight: 800; min-width: 40px; text-align: center; }
-  #abstand { font-size: 24px; font-weight: 800; }
+  #abbiegen { display: none; position: fixed; top: 10px; left: 10px; right: 110px; padding: 8px 12px; align-items: center; gap: 12px;
+              background: #0b6b47; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+  #manoever { text-align: center; min-width: 62px; }
+  #pfeil svg { display: block; margin: auto; }
+  #abstand { font-size: 18px; font-weight: 800; white-space: nowrap; }
+  #abbiegetext { font-size: 16px; font-weight: 700; line-height: 1.2; }
+  #spuren { display: flex; justify-content: center; gap: 14px; margin-top: 5px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .25); }
+  #spuren:empty { display: none; }
   #knoepfe { position: fixed; right: 10px; top: 76px; display: flex; flex-direction: column; gap: 9px; }
   #knoepfe button { width: 52px; height: 52px; font-size: 21px; }
   #nadel-n { display: block; font-size: 24px; color: #ff6b6b; }
@@ -46,12 +51,12 @@
   .treffer { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 12px 0; background: none; border-bottom: 1px solid rgba(255,255,255,.08); }
   #meldung { position: fixed; left: 92px; right: 92px; bottom: 236px; text-align: center; pointer-events: none; font-size: 13px; }
   #meldung span { background: rgba(20, 27, 38, .86); padding: 6px 12px; border-radius: 99px; }
-  #warnung { display: none; position: fixed; left: 10px; top: 88px; padding: 8px 14px 8px 8px; border-radius: 99px; background: #e53935; font-weight: 700; align-items: center; gap: 10px; }
+  #warnung { display: none; position: fixed; left: 10px; top: 112px; padding: 8px 14px 8px 8px; border-radius: 99px; background: #e53935; font-weight: 700; align-items: center; gap: 10px; }
   #warnlimit { width: 46px; height: 46px; border-radius: 50%; border: 5px solid #e53935; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; box-shadow: 0 0 0 2px #fff; }
   #warnweite { font-size: 24px; font-weight: 800; line-height: 1.1; }
   #warnung.bremsen { animation: blinken .6s steps(2, start) infinite; }
   @keyframes blinken { to { background: #7f0000; } }
-  #zoomen { display: none; position: fixed; left: 12px; top: 168px; flex-direction: column; gap: 9px; }
+  #zoomen { display: none; position: fixed; left: 12px; top: 192px; flex-direction: column; gap: 9px; }
   #zoomen button { width: 48px; height: 48px; font-size: 28px; line-height: 1; }
   @media (min-height: 600px) { #zoomen { display: flex; } }
   #zentrieren.frei { background: #2563eb; color: #fff; }
@@ -67,17 +72,12 @@
   .haupt { width: 100%; margin-top: 16px; padding: 14px; border-radius: 14px; background: #2563eb; font-weight: 700; }
   /* Frachtbrief und Fahrschein: helles Papier im dunklen Blatt */
   .papier { position: relative; background: #fbfaf4; color: #1c1c1c; border-radius: 6px; font-size: 12px; margin: 10px 0; }
-  .cmr { border: 1.5px solid #a3262b; display: grid; grid-template-columns: 1fr 1fr; }
-  .cmr > div { border: .5px solid #a3262b; padding: 4px 6px; min-width: 0; overflow-wrap: anywhere; }
-  .cmr .breit { grid-column: 1 / -1; }
-  .cmr small, .ticket small { display: block; font-size: 9px; color: #a3262b; text-transform: uppercase; letter-spacing: .02em; }
-  .cmr b { display: block; font-size: 13px; }
-  .cmr .titel { display: flex; justify-content: space-between; align-items: center; color: #a3262b; font-weight: 800; }
-  .cmr .titel span:first-child { font-size: 26px; letter-spacing: .06em; }
-  .cmr .titel span:last-child { text-align: right; font-size: 11px; }
-  .unterschriften { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); border: 0 !important; padding: 0 !important; }
-  .unterschriften > div { border: .5px solid #a3262b; padding: 4px 5px; min-height: 84px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
-  .unterschrift { font-family: "Dancing Script", "Segoe Script", "Snell Roundhand", cursive; font-style: italic; font-size: 17px; line-height: 1.05; color: #1a3fa8; transform: rotate(-4deg); overflow-wrap: anywhere; text-align: center; }
+  .vordruck { margin-top: 10px; cursor: zoom-in; }
+  .vordruck svg { display: block; width: 100%; height: auto; font-family: Arial, Helvetica, sans-serif; }
+  #blatt:has(.gross) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .vordruck.gross { position: fixed; inset: 0; margin: 0; z-index: 6; overflow: auto; background: #0b1220; cursor: zoom-out; }
+  .vordruck.gross svg { width: 1000px; max-width: none; margin: 0 auto; }
+  .ticket small { display: block; font-size: 9px; color: #a3262b; text-transform: uppercase; letter-spacing: .02em; }
   .ticket { border-radius: 14px; overflow: hidden; }
   .ticket > div { padding: 10px 14px; }
   .ticket .kopfband { background: #1d4ed8; color: #fff; display: flex; justify-content: space-between; font-weight: 800; letter-spacing: .1em; }
@@ -93,7 +93,7 @@
 </head>
 <body>
 <canvas id="karte"></canvas>
-<div id="abbiegen" class="glas"><div id="pfeil"></div><div style="min-width:0"><div id="abstand"></div><div class="klein" id="abbiegetext"></div></div></div>
+<div id="abbiegen"><div id="manoever"><div id="pfeil"></div><div id="abstand"></div></div><div style="min-width:0;flex:1"><div id="abbiegetext"></div><div id="spuren"></div></div></div>
 <div id="uhr" class="glas"><div id="uhr-echt">–</div><div id="uhr-spiel">–</div></div>
 <div id="knoepfe">
   <button class="rund" id="nord" title="Nord oben / Fahrtrichtung oben"><span id="nadel-n"><svg class="sym" viewBox="0 0 24 24"><path d="M12 2l5 10H7z" fill="#ff5d5d" stroke="none"/><path d="M12 22l-5-10h10z" fill="#c9d4e3" stroke="none"/></svg></span></button>
@@ -239,8 +239,77 @@ function ankunftZeigen(d) {
 $('modus').onclick = () => { real = !real; merken('modus', real ? 'real' : 'sim'); if (daten) ankunftZeigen(daten); };
 
 // ---------- Abbiegehinweise und Sprachansage ----------
-const ARTEN = { 1: ['↰', 'links abbiegen'], 2: ['↱', 'rechts abbiegen'], 3: ['↻', 'in den Kreisverkehr fahren'],
-                5: ['⤴', 'die Ausfahrt nehmen'], 6: ['↖', 'links halten'], 7: ['↗', 'rechts halten'] };
+const ARTEN = { 1: 'links abbiegen', 2: 'rechts abbiegen', 3: 'in den Kreisverkehr fahren',
+                5: 'die Ausfahrt nehmen', 6: 'links halten', 7: 'rechts halten' };
+// Pfeile auf einem 48er-Raster: [Schaft, Spitze]
+const PFEILE = {
+  geradeaus: ['M24 44V12', 'M14 18L24 6l10 12z'],
+  1: ['M32 44V26q0-8-8-8H15', 'M19 8L6 18l13 10z'],
+  2: ['M16 44V26q0-8 8-8h9', 'M29 8l13 10-13 10z'],
+  3: ['M22 44V33a10 10 0 1 1 10-10h2', 'M32 14l12 9-12 9z'],
+  6: ['M30 44V30q0-6-6-11l-6-5', 'M10 6l17 2-14 15z'],
+  7: ['M18 44V30q0-6 6-11l6-5', 'M38 6l-17 2 14 15z'],
+};
+PFEILE[5] = PFEILE[7];
+function pfeilBild(art, groesse, farbe) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48'); svg.setAttribute('width', groesse); svg.setAttribute('height', groesse);
+  PFEILE[art].forEach((d, i) => {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', i ? farbe : 'none');
+    if (!i) { p.setAttribute('stroke', farbe); p.setAttribute('stroke-width', 7); p.setAttribute('stroke-linejoin', 'round'); }
+    svg.append(p);
+  });
+  return svg;
+}
+// Spurpfeile als Schema: welche Seite gemeint ist (echte Spurzahlen liefert die Karte nicht)
+let spurenArt = 0;
+function spurenZeigen(art) {
+  if (art === spurenArt) return;
+  spurenArt = art;
+  const rechts = art === 2 || art === 5 || art === 7, links = art === 1 || art === 6;
+  const spuren = !rechts && !links ? [] : links ? [art, 'geradeaus', 'geradeaus'] : ['geradeaus', 'geradeaus', art];
+  $('pfeil').replaceChildren(pfeilBild(art, 46, '#fff'));
+  $('spuren').replaceChildren(...spuren.map(s => pfeilBild(s, 24, s === art ? '#fff' : 'rgba(255,255,255,.35)')));
+}
+
+// Großer Pfeil mit Schatten auf der Fahrbahn an der nächsten Abzweigung
+function pfeilZeichnen() {
+  const h = (route.hinweise || []).find(h => h[0] > routeAb);
+  if (!h || zoom < 0.05) return;
+  const l = route.linie;
+  const lauf = (richtung, laenge) => {             // Punkte ab der Abzweigung vor oder zurück
+    const punkte = [];
+    let i = h[0];
+    while (laenge > 0 && i + richtung * 2 >= 0 && i + richtung * 2 + 1 < l.length) {
+      const j = i + richtung * 2, s = Math.hypot(l[j] - l[i], l[j + 1] - l[i + 1]), t = Math.min(1, laenge / (s || 1));
+      punkte.push([l[i] + (l[j] - l[i]) * t, l[i + 1] + (l[j + 1] - l[i + 1]) * t]);
+      laenge -= s; i = j;
+    }
+    return punkte;
+  };
+  const weg = [...lauf(-1, 45 / zoom).reverse(), [l[h[0]], l[h[0] + 1]], ...lauf(1, 55 / zoom)];
+  if (weg.length < 3) return;
+  const [ex, ez] = weg[weg.length - 1];
+  const [vx, vz] = weg.slice(0, -1).reverse().find(([x, z]) => Math.hypot(ex - x, ez - z) > 6 / zoom) || weg[0];
+  const w = Math.atan2(ez - vz, ex - vx);
+  const zeichne = (dx, dy, farbe, breite) => {
+    stift.save(); stift.translate(dx, dy);
+    stift.beginPath(); weg.forEach(([x, z], i) => i ? stift.lineTo(x, z) : stift.moveTo(x, z));
+    stift.strokeStyle = stift.fillStyle = farbe; stift.lineWidth = breite / zoom; stift.stroke();
+    stift.translate(ex, ez); stift.rotate(w);
+    const g = (breite + 11) / zoom;
+    stift.beginPath(); stift.moveTo(g, 0); stift.lineTo(-g * .2, -g * .8); stift.lineTo(-g * .2, g * .8); stift.closePath();
+    stift.fill(); stift.lineWidth = 3 / zoom; stift.stroke();
+    stift.restore();
+  };
+  // "unten" auf dem Bildschirm, auch wenn die Karte gedreht ist
+  const k = kamera(), unten = v => [Math.sin(k.w) * v / zoom, Math.cos(k.w) * v / zoom];
+  zeichne(...unten(7), 'rgba(0,0,0,.35)', 12);
+  zeichne(...unten(3), '#7b8aa3', 11);
+  zeichne(0, 0, '#fff', 10);
+}
 let ton = gemerkt('ton') === 'an', gesagt = new Set();
 function sprich(text) {
   if (ton && window.AndroidSprache) { AndroidSprache.sprich(text); return; }   // in der App
@@ -257,10 +326,10 @@ function hinweisZeigen(d, weg) {
   const l = route.linie;
   let strecke = Math.hypot(l[weg.index + 2] - d.x, l[weg.index + 3] - d.z);   // Spielwelt-Einheiten
   for (let i = weg.index + 2; i < h[0]; i += 2) strecke += Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]);
-  const [zeichen, text] = ARTEN[h[1]];
+  const text = ARTEN[h[1]];
   const satz = h[1] === 3 && h[2] > 0 && h[2] <= 6 ? `im Kreisverkehr die ${h[2]}. Ausfahrt nehmen` : text;
   const meter = strecke * 19;                      // auf den Maßstab der Spielkarte gerechnet
-  $('pfeil').textContent = zeichen;
+  spurenZeigen(h[1]);
   $('abstand').textContent = weite(meter);
   $('abbiegetext').textContent = satz[0].toUpperCase() + satz.slice(1);
   feld.style.display = 'flex';
@@ -291,53 +360,206 @@ function zeile(name, wert, klasse) {
 const spieltag = min => min ? TAGE[Math.floor(min / 1440) % 7] + ' ' + uhr(min % 1440) : '';
 const fahrerName = a => gemerkt('fahrername') || a.fahrer || (daten && daten.profil) || 'Fahrer';
 
-function kasten(nummer, titel, haupt, weitere = [], klasse = '') {
-  const k = element('div', '', klasse);
-  k.append(element('small', nummer + ' ' + titel), element('b', haupt || '–'));
-  weitere.filter(Boolean).forEach(t => k.append(element('div', t)));
-  return k;
-}
-function unterschriftFeld(nummer, titel, name, unter) {    // ohne Name bleibt das Feld leer
-  const k = element('div', '');
-  k.append(element('small', nummer + ' ' + titel), element('div', name, 'unterschrift'), element('small', unter));
-  return k;
-}
 function stempel(wort, unter) {
   const s = element('div', wort, 'stempel');
   s.append(element('span', unter));
   return s;
 }
 
-// Frachtbrief: wird beim Annehmen ausgefüllt, beim Abliefern quittiert der Empfänger
+// Frachtbrief wie der echte Vordruck: ein Blatt in festen Koordinaten, das sich mit dem Bildschirm skaliert.
+// Wird beim Annehmen ausgefüllt, beim Abliefern quittiert der Empfänger.
 function frachtbrief(a, fertig) {
-  const blatt = element('div', '', 'papier cmr'), fahrer = fahrerName(a);
-  const absender = a.von_firma || a.von, empfaenger = a.nach_firma || a.nach;
-  const titel = element('div', '', 'breit titel');
-  const rechts = element('span', 'Internationaler Frachtbrief');
-  rechts.append(element('br', ''), 'Nr. ETS2-' + String(a.nummer).padStart(5, '0'));
-  titel.append(element('span', 'CMR'), rechts);
-  const tonnen = (a.gewicht / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' t';
-  blatt.append(titel,
-    kasten(1, 'Absender', a.von_firma, [a.von]),
-    kasten(16, 'Frachtführer', fahrer, [a.lkw]),
-    kasten(2, 'Empfänger', a.nach_firma, [a.nach]),
-    kasten(4, 'Übernahme (Ort, Tag)', a.von, [spieltag(a.start_zeit)]),
-    kasten(3, 'Auslieferungsort', a.nach),
-    kasten(13, 'Anweisungen', a.frist ? 'Liefern bis ' + spieltag(a.frist) : '–', [a.km_geplant ? a.km_geplant + ' km' : '']),
-    kasten(9, 'Bezeichnung des Gutes', a.fracht),
-    kasten(11, 'Bruttogewicht', tonnen),
-    kasten(19, 'Frachtvergütung', a.verguetung ? euro(a.verguetung) : '–'),
-    kasten(18, 'Vorbehalte', !fertig ? '–' : !a.geliefert ? 'Transport abgebrochen'
-      : a.schaden >= .005 ? 'Ware beschädigt: ' + Math.round(a.schaden * 100) + ' %' : 'Ohne Beanstandung'));
-  const felder = element('div', '', 'unterschriften');
-  felder.append(
-    unterschriftFeld(22, 'Absender', absender, a.von),
-    unterschriftFeld(23, 'Frachtführer', fahrer, spieltag(a.start_zeit)),
-    unterschriftFeld(24, 'Gut empfangen', fertig && a.geliefert ? empfaenger : '',
-      fertig && a.geliefert ? a.nach + ' ' + spieltag(a.ende_zeit) : 'bei Ablieferung'));
-  blatt.append(felder);
-  if (fertig && !a.geliefert) blatt.append(stempel('STORNIERT', 'Nicht ausgeliefert'));
-  return blatt;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '60 40 1268 1822');
+  const neu = (art, werte, text) => {
+    const e = document.createElementNS(NS, art);
+    for (const [k, v] of Object.entries(werte)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;          // Texte aus dem Spiel nie als Markup
+    svg.append(e);
+    return e;
+  };
+  const rahmen = (x, y, b, h, dick = 1.5) => neu('rect', { x, y, width: b, height: h, fill: 'none', stroke: '#222', 'stroke-width': dick });
+  const linie = (x1, y1, x2, y2, dick = 1) => neu('line', { x1, y1, x2, y2, stroke: '#222', 'stroke-width': dick });
+  const druck = (x, y, text, groesse = 12, weitere = {}) => neu('text', { x, y, 'font-size': groesse, fill: '#222', ...weitere }, text);
+  const feld = (nr, x, y, de, fr) => {
+    druck(x + 7, y + 23, nr, 25, { 'font-weight': 800 });
+    const ab = x + (String(nr).length > 1 ? 40 : 28);
+    druck(ab, y + 11, de, 11.5); if (fr) druck(ab, y + 22, fr, 11.5);
+  };
+  // Eintrag wie mit der Schreibmaschine; zu lange Texte werden zusammengeschoben
+  const wert = (x, y, text, platz, groesse = 30) => {
+    if (text === '' || text === undefined || text === null) return;
+    text = String(text);
+    const e = druck(x, y, text, groesse, { fill: '#14306e', 'font-family': '"Courier Prime", "Courier New", monospace', 'font-weight': 700 });
+    if (text.length * groesse * .6 > platz) { e.setAttribute('textLength', platz); e.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+  };
+  const handschrift = (x, y, name, platz, groesse = 40) => {
+    const e = druck(x, y, name, groesse, { fill: '#1a3fa8', 'text-anchor': 'middle', 'font-style': 'italic', transform: `rotate(-5 ${x} ${y})`,
+      'font-family': '"Dancing Script", "Segoe Script", "Snell Roundhand", cursive' });
+    if (name.length * groesse * .48 > platz) { e.setAttribute('textLength', platz); e.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+  };
+  const firmenstempel = (x, y, name, ort, grad) => {       // x, y = Mitte
+    const g = neu('g', { transform: `rotate(${grad} ${x} ${y})`, opacity: .75 });
+    const vorher = svg.lastChild;
+    rahmen(x - 125, y - 30, 250, 60, 3).setAttribute('stroke', '#4b2a8a');
+    for (const [dy, t, s] of [[-2, name.toUpperCase(), 21], [21, ort, 17]]) {
+      const e = druck(x, y + dy, t, s, { fill: '#4b2a8a', 'text-anchor': 'middle', 'font-weight': 800 });
+      if (t.length * s * .68 > 232) { e.setAttribute('textLength', 232); e.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+    }
+    while (vorher.nextSibling) g.append(vorher.nextSibling);
+  };
+
+  const fahrer = fahrerName(a), absender = a.von_firma || a.von, empfaenger = a.nach_firma || a.nach;
+  const geliefert = fertig && a.geliefert, nummer = 'ETS2-' + String(a.nummer).padStart(5, '0');
+  const betrag = a.verguetung ? Math.round(a.verguetung).toLocaleString('de-DE') + ',00' : '';
+  neu('rect', { x: 60, y: 40, width: 1268, height: 1822, fill: '#fdfcf8' });
+
+  // Kopfzeile mit den Durchschlägen
+  [['weiß = Exemplar für Auftraggeber', 'rosa = Exemplar für Absender', 'blau = Exemplar für Empfänger', 'grün = Exemplar für Frachtführer'],
+   ['blanc = Exemplaire pour commettant', 'rose = Exemplaire de l’expéditeur', 'bleu = Exemplaire du destinataire', 'vert = Exemplaire du transporteur'],
+   ['white = Copy for orderer', 'pink = Copy for sender', 'blue = Copy for consignee', 'green = Copy for carrier']]
+    .forEach((spalte, i) => spalte.forEach((t, j) => druck(132 + i * 300, 62 + j * 12.5, t, 11)));
+  druck(1270, 62, 'Nr. ' + nummer, 22, { 'text-anchor': 'end', fill: '#a3262b', 'font-weight': 800 });
+
+  // Felder 1 bis 5
+  rahmen(132, 110, 1143, 1745, 2);
+  linie(694, 110, 694, 727); linie(132, 267, 1275, 267);
+  feld(1, 132, 110, 'Absender (Name, Anschrift, Land)', 'Expéditeur (nom, adresse, pays)');
+  wert(170, 180, a.von_firma, 500); wert(170, 220, a.von, 500);
+  ['INTERNATIONALER', 'FRACHTBRIEF', 'LETTRE DE VOITURE', 'INTERNATIONAL'].forEach((t, i) => druck(733, 137 + i * 12.5, t, 13.5, { 'font-weight': 800 }));
+  ['Diese Beförderung unterliegt trotz einer', 'gegenteiligen Abmachung den Bestim-', 'mungen des Übereinkommens über den', 'Beförderungsvertrag im internationalen', 'Straßengüterverkehr (CMR).']
+    .forEach((t, i) => druck(733, 198 + i * 12.5, t, 12));
+  ['Ce transport est soumis, nonobstant', 'toute clause contraire, à la Con-', 'vention relative au contrat de trans-', 'port international de marchandises', 'par route (CMR).']
+    .forEach((t, i) => druck(986, 198 + i * 12.5, t, 12));
+  feld(2, 132, 267, 'Empfänger (Name, Anschrift, Land)', 'Destinataire (nom, adresse, pays)');
+  wert(170, 338, a.nach_firma, 500); wert(170, 378, a.nach, 500);
+  linie(132, 425, 694, 425);
+  feld(3, 132, 425, 'Auslieferungsort des Gutes', 'Lieu prévu pour la livraison de la marchandise');
+  [451, 478, 504, 530].forEach(y => linie(132, y, 694, y));
+  druck(142, 467, 'Ort/Lieu', 11); druck(142, 494, 'Land/Pays', 11); wert(240, 473, a.nach, 440, 26);
+  feld(4, 132, 530, 'Ort und Tag der Übernahme des Gutes', 'Lieu et date de la prise en charge de la marchandise');
+  [556, 583, 609, 635].forEach(y => linie(132, y, 694, y));
+  druck(142, 572, 'Ort/Lieu', 11); druck(142, 599, 'Land/Pays', 11); druck(142, 625, 'Datum/Date', 11);
+  wert(240, 578, a.von, 440, 26); wert(240, 631, spieltag(a.start_zeit), 440, 26);
+  feld(5, 132, 635, 'Beigefügte Dokumente', 'Documents annexés');
+
+  // Felder 16 bis 18 (Frachtführer, fett gerahmt)
+  rahmen(696, 268, 578, 458, 4); linie(694, 425, 1275, 425); linie(694, 583, 1275, 583);
+  feld(16, 694, 267, 'Frachtführer (Name, Anschrift, Land)', 'Transporteur (nom, adresse, pays)');
+  wert(732, 338, fahrer, 520); wert(732, 378, a.lkw, 520, 26);
+  feld(17, 694, 425, 'Nachfolgende Frachtführer (Name, Anschrift, Land)', 'Transporteurs successifs (nom, adresse, pays)');
+  feld(18, 694, 583, 'Vorbehalte und Bemerkungen der Frachtführer', 'Réserves et observations des transporteurs');
+  const vorbehalt = !fertig ? '' : !a.geliefert ? 'Transport abgebrochen' : a.schaden >= .005 ? 'Ware beschädigt: ' + Math.round(a.schaden * 100) + ' %' : 'Ohne Beanstandung';
+  wert(712, 650, vorbehalt, 545, 28);
+
+  // Felder 6 bis 12 (das Gut)
+  linie(132, 727, 1275, 727); linie(132, 1040, 1275, 1040);
+  [836, 979, 1122].forEach(x => linie(x, 727, x, 1040));
+  neu('ellipse', { cx: 681, cy: 897, rx: 200, ry: 86, fill: 'none', stroke: '#dcdcdc', 'stroke-width': 30 });
+  druck(681, 936, 'CMR', 108, { fill: '#dcdcdc', 'text-anchor': 'middle', 'font-weight': 900 });
+  feld(6, 132, 727, 'Kennzeichen u. Nummern', 'Marques et numéros');
+  feld(7, 306, 727, 'Anzahl der Packstücke', 'Nombre des colis');
+  feld(8, 461, 727, 'Art der Verpackung', 'Mode d’emballage');
+  feld(9, 622, 727, 'Offiz. Benennung f. d. Beförderung', 'Désignation officielle de transport');
+  feld(10, 836, 727, 'Statistiknummer', 'No. statistique');
+  feld(11, 979, 727, 'Bruttogewicht in kg', 'Poids brut, kg');
+  feld(12, 1122, 727, 'Umfang in m³', 'Cubage m³');
+  wert(142, 800, nummer, 300, 24); wert(470, 800, a.fracht, 355); wert(988, 800, Math.round(a.gewicht).toLocaleString('de-DE'), 128);
+
+  // Gefahrgut-Zeile und Anweisungen
+  linie(132, 1115, 694, 1115);
+  [254, 310, 437, 539].forEach(x => linie(x, 1040, x, 1115));
+  [[140, 'UN-Nummer', 'Numéro UN'], [260, 'Ben. s. Nr. 9', 'Nom voir N°9'], [316, 'Gefahrzettelmuster-Nr.', 'Numéro d’etiquette'], [443, 'Verp.-Gruppe', 'Groupe d’emballage'], [545, 'Tunnelbeschränkungscode', 'Code de restriction']]
+    .forEach(([x, de, fr]) => { druck(x, 1053, de, 10.5); druck(x, 1064, fr, 10.5); });
+  druck(140, 1086, 'UN', 15, { 'font-weight': 800 });
+  feld(13, 132, 1115, 'Anweisungen des Absenders (Zoll- und sonstige amtliche Behandlung) Sondervorschriften', 'Instructions de l’expéditeur (formalités douanières et autres) Prescriptions particulières');
+  wert(170, 1182, a.frist ? 'Liefern bis ' + spieltag(a.frist) + ' (Spielzeit)' : '', 500, 27);
+
+  // Feld 19: Kosten
+  linie(694, 1040, 694, 1356); rahmen(696, 1042, 578, 208, 4);
+  feld(19, 694, 1040, 'zu zahlen vom:', 'À payer par:');
+  [1067, 1093, 1119, 1145, 1172, 1199, 1225].forEach(y => linie(694, y, 1275, y));
+  [837, 947, 983, 1041, 1121, 1245].forEach(x => linie(x, 1040, x, 1250, x === 1041 ? 3 : 1));
+  [['Absender', 'L’expéditeur', 910], ['Währung', 'Monnaie', 1041], ['Empfänger', 'Le Destinataire', 1188]]
+    .forEach(([de, fr, x]) => { druck(x, 1053, de, 11, { 'text-anchor': 'middle' }); druck(x, 1064, fr, 11, { 'text-anchor': 'middle' }); });
+  [['Fracht', 1083], ['Ermäßigungen −', 1109], ['Zwischensumme', 1135], ['Zuschläge', 1162], ['Nebengebühren', 1189], ['Sonstiges +', 1216], ['Gesamtsumme', 1242]]
+    .forEach(([t, y]) => druck(700, y, t, 11.5));
+  for (const y of [1088, 1244]) if (betrag) { wert(842, y, betrag, 102, 22); wert(988, y, 'EUR', 50, 22); }
+
+  // Felder 14, 15, 20
+  linie(132, 1250, 1275, 1250); linie(132, 1277, 1275, 1277); linie(132, 1356, 1275, 1356); linie(132, 1303, 1275, 1303); linie(132, 1330, 1275, 1330);
+  feld(14, 132, 1250, 'Rückerstattung', 'Remboursement');
+  for (let y = 1255; y < 1275; y += 4) { linie(285, y, 452, y, .6); linie(499, y, 1270, y, .6); }
+  feld(15, 132, 1277, 'Frachtzahlungsanweisungen', 'Prescription d’affranchissement');
+  druck(140, 1314, 'Frei / Franco', 11); druck(140, 1341, 'Unfrei / Non Franco', 11); wert(300, 1322, betrag ? 'X' : '', 20, 24);
+  linie(694, 1277, 694, 1356);
+  feld(20, 694, 1277, 'Besondere Vereinbarungen', 'Conventions particulières');
+
+  // Felder 21 bis 24: Ausfertigung und Unterschriften
+  linie(132, 1383, 917, 1383); linie(132, 1409, 917, 1409); linie(132, 1514, 1275, 1514); linie(917, 1356, 917, 1514); linie(496, 1409, 496, 1514);
+  rahmen(498, 1411, 416, 101, 4);
+  feld(21, 132, 1356, 'Ausgefertigt in', 'Etablie à'); druck(620, 1367, 'am', 11.5); druck(620, 1378, 'le', 11.5);
+  wert(260, 1380, a.von, 350, 24); wert(650, 1380, spieltag(a.start_zeit), 260, 24);
+  feld(22, 132, 1409); feld(23, 496, 1409);
+  for (const [x, de, fr] of [[140, 'des Absenders', 'de l’expéditeur'], [502, 'des Frachtführers', 'du transporteur'], [923, 'des Empfängers', 'du destinataire']]) {
+    druck(x, 1498, 'Unterschrift und Stempel ' + de, 11); druck(x, 1509, `(Signature et timbre ${fr})`, 11);
+  }
+  feld(24, 917, 1356, 'Gut empfangen', 'Réception des marchandises');
+  druck(1067, 1400, 'am / le', 11.5); linie(1083, 1411, 1262, 1411);
+  firmenstempel(325, 1442, absender, a.von, -4); handschrift(320, 1481, absender, 300);
+  handschrift(706, 1466, fahrer, 350, 46);
+  if (geliefert) {
+    wert(1088, 1406, spieltag(a.ende_zeit), 175, 23);
+    firmenstempel(1095, 1446, empfaenger, a.nach, 5); handschrift(1100, 1483, empfaenger, 300);
+  }
+
+  // Felder 25 bis 27 und Paletten
+  linie(570, 1514, 570, 1803); linie(929, 1514, 929, 1803); linie(132, 1803, 1275, 1803);
+  feld(25, 132, 1514, 'Angaben zur Ermittlung der Entfernung', 'mit Grenzübergängen');
+  [1567, 1593, 1619, 1646, 1672, 1698].forEach(y => linie(132, y, 570, y));
+  linie(316, 1545, 316, 1698); linie(474, 1545, 474, 1698);
+  druck(224, 1560, 'von', 11, { 'text-anchor': 'middle' }); druck(395, 1560, 'bis', 11, { 'text-anchor': 'middle' }); druck(522, 1560, 'km', 11, { 'text-anchor': 'middle' });
+  wert(138, 1588, a.von, 172, 22); wert(322, 1588, a.nach, 146, 22); wert(480, 1588, Math.round(geliefert ? a.km : a.km_geplant) || '', 84, 22);
+  feld(26, 132, 1698, ''); druck(174, 1718, 'Vertragspartner des Frachtführers', 11);
+  linie(132, 1724, 570, 1724); feld(27, 132, 1724, ''); [1750, 1776].forEach(y => linie(132, y, 570, y));
+  linie(217, 1724, 217, 1803); linie(446, 1724, 446, 1803);
+  druck(331, 1741, 'Fahrzeug', 11, { 'text-anchor': 'middle' }); druck(508, 1741, 'Nutzlast in kg', 11, { 'text-anchor': 'middle' });
+  druck(174, 1768, 'Kfz', 11); druck(149, 1794, 'Anhänger', 11); wert(224, 1771, a.lkw, 216, 20);
+  for (const [x, wer, kurz] of [[570, 'Absender', 'Empfängers'], [929, 'Empfänger', 'Fahrers']]) {
+    druck(x + 8, 1537, 'Paletten-' + wer, 15, { 'font-weight': 800 });
+    const b = x === 570 ? 359 : 346;
+    [1552, 1585, 1618, 1650, 1683, 1715].forEach(y => linie(x, y, x + b, y));
+    [145, 217, 288].forEach(dx => linie(x + dx, 1552, x + dx, 1715));
+    [['Art', 8], ['Anzahl', 153], ['Kein T.', 228], ['Tausch', 298]].forEach(([t, dx]) => druck(x + dx, 1580, t, 12));
+    ['Euro-Palette', 'Gitterbox-Palette', 'Einfach-Palette'].forEach((t, i) => druck(x + 8, 1613 + i * 32.5, t, 13));
+    druck(x + 8, 1730, `Bestätigung des ${kurz} / Datum / Unterschrift`, 10.5);
+  }
+  druck(145, 1834, 'Benutzte Gen.-Nr.', 15);
+  [['National', 737], ['Bilateral', 907], ['EG', 1050], ['CEMT', 1158]].forEach(([t, x]) => { rahmen(x, 1820, 20, 20); druck(x + 31, 1836, t, 15); });
+
+  // Randtexte
+  const hoch = (x, y, text, groesse = 11) => druck(x, y, text, groesse, { transform: `rotate(-90 ${x} ${y})`, 'text-anchor': 'middle' });
+  hoch(108, 370, 'Les parties encadrées de lignes grasses doivent être remplis par le transporteur.', 9);
+  hoch(108, 780, 'Die mit fett gedruckten Linien eingerahmten Rubriken müssen vom Frachtführer ausgefüllt werden.', 9);
+  hoch(116, 1140, '1-15  einschließlich  21+22', 20);
+  hoch(96, 1330, 'Auszufüllen unter der Verantwortung des Absenders.');
+  hoch(108, 1640, 'MeinTruckNavi · Spielbeleg für Euro Truck Simulator 2', 14);
+  druck(1300, 700, 'Bei gefährlichen Gütern ist in der letzten Zeile der Rubrik anzugeben: UN-Nummer, Gefahrzettelmuster-Nummer, Verpackungsgruppe und Tunnelbeschränkungscode.', 11,
+    { transform: 'rotate(90 1300 700)', 'text-anchor': 'middle' });
+  if (fertig && !a.geliefert) {
+    rahmen(330, 850, 700, 150, 10).setAttribute('stroke', '#c81e1e');
+    svg.lastChild.setAttribute('transform', 'rotate(-14 680 925)');
+    druck(680, 955, 'STORNIERT', 96, { fill: '#c81e1e', 'text-anchor': 'middle', 'font-weight': 900, transform: 'rotate(-14 680 925)' });
+  }
+
+  // Antippen vergrößert das Blatt zum Lesen
+  const blatt = element('div', '', 'vordruck'), hinweis = element('div', 'Zum Vergrößern antippen', 'klein');
+  blatt.onclick = () => { hinweis.textContent = blatt.classList.toggle('gross') ? '' : 'Zum Vergrößern antippen'; };
+  blatt.append(svg);
+  const alles = element('div', '');
+  alles.append(blatt, hinweis);
+  return alles;
 }
 
 // Bus: Fahrschein, der am Ziel abgestempelt wird
@@ -432,11 +654,12 @@ async function karteLaden() {
     const strassen = new Path2D(), hoefe = new Path2D();
     for (const l of u.strassen) pfad(strassen, l);
     for (const l of u.hoefe) { pfad(hoefe, l); hoefe.closePath(); }
-    const land = new Path2D(), grenzen = new Path2D(), faehren = new Path2D();
+    const land = new Path2D(), grenzen = new Path2D(), faehren = new Path2D(), tunnel = new Path2D();
+    for (const l of u.tunnel || []) pfad(tunnel, l);
     for (const l of u.land) pfad(land, l);
     for (const l of u.grenzen) pfad(grenzen, l);
     for (const l of u.faehren) pfad(faehren, l);
-    welt = { grenznamen: u.grenznamen || [], land, grenzen, faehren, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
+    welt = { grenznamen: u.grenznamen || [], haefen: u.haefen || [], land, grenzen, faehren, tunnel, strassen, hoefe, staedte: u.staedte, orte: u.orte, laender: u.laender, schilder: u.schilder, bushalte: u.bushalte || [] };
     mitte = [d.x, d.z]; radiusGeladen = radius;
   } finally { laedt = false; }
 }
@@ -528,15 +751,18 @@ function zeichnen(jetzt) {
   const k = kamera();
   stift.translate(k.bx, k.by);
   stift.rotate(k.w); stift.scale(zoom, zoom); stift.translate(-k.x, -k.z);
-  // von unten nach oben: Fähren, Land (deckt Fährlinien über Land ab), Grenzen, Höfe, Straßen
-  stift.setLineDash([5 / zoom, 7 / zoom]); stift.lineCap = 'butt';
-  stift.strokeStyle = 'rgba(127, 182, 232, 0.32)'; stift.lineWidth = 1 / zoom; stift.stroke(welt.faehren);
-  stift.setLineDash([]); stift.lineCap = 'round';
+  // von unten nach oben: Land, Grenzen, Höfe, Straßen, Fähren und Tunnel
   stift.fillStyle = '#262d38'; stift.fill(welt.land);
   stift.strokeStyle = '#b08fc7'; stift.lineWidth = 1 / zoom; stift.stroke(welt.grenzen);
   stift.fillStyle = '#35465c'; stift.fill(welt.hoefe);
   stift.strokeStyle = '#9dadc4';
   stift.lineWidth = Math.max(0.8, Math.min(3.5, zoom * 90)) / zoom; stift.stroke(welt.strassen);
+  // über den Straßen, damit die Linien nirgends abreißen
+  stift.lineCap = 'butt';
+  stift.setLineDash([6 / zoom, 6 / zoom]); stift.strokeStyle = 'rgba(127, 182, 232, 0.7)'; stift.lineWidth = 1.5 / zoom; stift.stroke(welt.faehren);
+  stift.setLineDash([]); stift.strokeStyle = '#8a93a3'; stift.lineWidth = 5 / zoom; stift.stroke(welt.tunnel);
+  stift.setLineDash([8 / zoom, 6 / zoom]); stift.strokeStyle = '#262d38'; stift.lineWidth = 2 / zoom; stift.stroke(welt.tunnel);
+  stift.setLineDash([]); stift.lineCap = 'round';
   if (route) {
     const l = route.linie;
     const zurSee = new Set(route.faehre), land = new Path2D(), see = new Path2D();
@@ -549,10 +775,12 @@ function zeichnen(jetzt) {
     stift.setLineDash([6 / zoom, 8 / zoom]); stift.lineCap = 'butt';
     stift.lineWidth = 2 / zoom; stift.stroke(see);
     stift.setLineDash([]); stift.lineCap = 'round';
+    pfeilZeichnen();
   }
   stift.restore();
   beschriften(breite, hoehe);
   blitzerZeichnen();
+  if (zoom >= 0.006) haefenZeichnen(breite, hoehe);     // über den Blitzern, sonst verdeckt
 
   punkte.forEach((p, i) => {
     const [x, y] = bildschirm(...p.split(',').map(Number));
@@ -625,6 +853,22 @@ function grenzenBeschriften(sichtbar, frei_) {
 
 // Händler, Werkstätten, Arbeitsagenturen, Aussichts- und Fotopunkte
 const SONDER = { dealer: 'haendler', service: 'werkstatt', recruitment_agency: 'agentur', viewpoint: 'aussicht', landmark: 'foto' };
+// Fähranleger und Eurotunnel sieht man schon von weitem
+function haefenZeichnen(breite, hoehe) {
+  const gesetzt = [];
+  for (const [art, name, gx, gz] of welt.haefen) {
+    const [x, y] = bildschirm(gx, gz);
+    if (x < -40 || y < -20 || x > breite + 40 || y > hoehe + 20 || gesetzt.some(o => Math.hypot(o.x - x, o.y - y) < 24)) continue;
+    gesetzt.push({ x, y });
+    const g = zoom >= 0.03 ? 22 : 17;
+    symbol(art === 'train' ? 'tunnel' : 'faehre', x, y, g);
+    if (zoom >= 0.07) {
+      const text = art === 'train' ? 'Eurotunnel ' + name : name;
+      stift.font = '11px system-ui'; stift.textAlign = 'center'; stift.fillStyle = '#bfe3ff';
+      stift.fillText(text, x, y + g + 2);
+    }
+  }
+}
 const anHalt = (x, z) => welt.bushalte.some(([a, b]) => Math.hypot(a - x, b - z) < 200);
 function sonderorteZeichnen(sichtbar, frei_) {
   const gesetzt = [];
@@ -644,6 +888,8 @@ function sonderorteZeichnen(sichtbar, frei_) {
 
 // Kartensymbole: Schild (Farbe, Form) mit weißem Bild auf einem 24er-Raster
 const BILDER = {
+  faehre:  { farbe: '#0277bd', rund: true, bild: 'M10 3h4v3h4v5l3 1-2.5 6c-1.500 0-2-1-3-1s-2 1-3.500 1-2.500-1-3.500-1-1.500 1-3 1L3 12l3-1V6h4zM8 8v2.400l4-1.300 4 1.300V8zM3 19c1.500 0 2-1 3-1s2 1 3.500 1 1.500-1 2.500-1 1 1 2.500 1 2.500-1 3.500-1 1.500 1 3 1v2c-1.500 0-2-1-3-1s-2 1-3.500 1-1.500-1-2.500-1-1 1-2.500 1-2.500-1-3.500-1-1.500 1-3 1z' },
+  tunnel:  { farbe: '#37474f', rund: true, bild: 'M8 3h8a3 3 0 013 3v9a3 3 0 01-3 3l2 3h-2.500l-1.500-2h-4l-1.500 2H6l2-3a3 3 0 01-3-3V6a3 3 0 013-3zM7 7v4h10V7zM8.500 13a1.500 1.500 0 100 3 1.500 1.500 0 000-3zM15.500 13a1.500 1.500 0 100 3 1.500 1.500 0 000-3z' },
   gas:     { farbe: '#00897b', bild: 'M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15zM4 20h11v1.6H4zM7 6.5v4h5v-4zM14 9h2a2 2 0 012 2v5a1 1 0 002 0V9.5L17 6.5l1-1 3.5 3.5V16a2.5 2.5 0 01-5 0v-5a.5.5 0 00-.5-.5h-2z' },
   blitzer: { farbe: '#e53935', rund: true, bild: 'M4 8h4l1.5-2.5h5L16 8h4v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z' },
   maut:    { farbe: '#7c4dff', bild: 'M4 9h3v11H4zM7 10h14v3.5H7zM10 10l-2 3.5h3l2-3.5zM15 10l-2 3.5h3l2-3.5z' },
